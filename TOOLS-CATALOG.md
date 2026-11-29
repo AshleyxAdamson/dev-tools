@@ -30,8 +30,8 @@ For agents. Every tool found on this Mac, by where it lives. `~/dev-tools/TOOLS.
 
 | Name | Source | Does |
 |---|---|---|
-| mtg-cards | `P/11 MTG-Deck-Builder` | Magic card search, rulings, tags, deck checks, art choice and print orders |
-| image-edit | `P/13 proxy-magic/products/tools/localgen/server.py` | `generate_image`, `edit_region`, `judge_edit` (verdict on a before and after), `read_text`, `read_mana`, `replace_mana` (redraw a card's mana cost), `plan_card_edit`, `card_edit_status`, `status` (who holds the GPU), `free_memory` |
+| mtg-cards | `P/29 proxy-pipeline` | Magic card search, rulings, tags, deck checks, art choice and print orders |
+| image-edit | `P/29 proxy-pipeline/products/tools/localgen/server.py` | `generate_image`, `edit_region`, `judge_edit` (verdict on a before and after), `read_text`, `read_mana`, `replace_mana` (redraw a card's mana cost), `plan_card_edit`, `card_edit_status`, `status` (who holds the GPU), `free_memory` |
 | paper | Paper app at `127.0.0.1:29979` | Read and write designs; down when the app is closed |
 | lumr-studio plugin | `P/33 lumr/studio/plugins/lumr-studio` (clone at `~/lumr-studio`) | Transcribe, cut, assemble and render one video |
 | Gmail, Calendar, Drive, Figma, Claude in Chrome, built-in browser | The Claude app | Connectors; not configured in `~/.claude.json` |
@@ -134,25 +134,13 @@ All 44, version 0.23.0. Output is `image.png` in the current folder unless `--ou
 
 | Project | Tool | Run (from the project folder, or the folder the Tool column names) | Does |
 |---|---|---|---|
-| 11 MTG-Deck-Builder | `mtg` | `uv run mtg search\|card\|rulings\|ideas\|check\|update\|art\|gallery\|print` | Same functions as the mtg-cards MCP |
-| | skills `commander-deck`, `print-deck` | load inside 11 or 13 | Build a Commander deck; order proxy prints |
+| 11 MTG-Deck-Builder | `mtg` | `uv run mtg search\|card\|rulings\|ideas\|check\|update\|art\|gallery\|print` | Public standalone deckbuilding toolkit |
+| | skills `commander-deck`, `print-deck` | load inside 11 | Build a Commander deck; order proxy prints |
 | 12 portfolio | `tools/explorer-reel` | `node record.mjs [id]`, `node composite.mjs` | Record HTML prototypes as video; `lib.mjs` is the shared recorder |
 | | `tools/deck-reel`, `tools/meridian-reel` | `node record.mjs` | Record Paper frames, or the live Meridian prototype, as video |
 | | `tools/explorer-reel/probe.mjs` | `node probe.mjs <page> [width] [--scene]` | Load a page; print its accessibility snapshot and take a screenshot |
 | | `tools/explorer-reel/to-paper.mjs` | `node to-paper.mjs --file <id> --page <id> --name N <page.html#selector>` | Copy a rendered page into Paper as editable layers; Paper must be open |
-| 13 proxy-magic | `products/tools/with-keys`, `set-key` | `with-keys <command>`; `set-key <NAME>` | Run a command with API keys from the Keychain; store a key |
-| | `vendor/tcg-mint` (`mint`) | see its README | Render card images from card data through headless Chromium |
-| | theme tools in `products/themes/rick-and-morty/tools/` | from the theme folder, e.g. `python3 -I tools/grab_episodes.py --fetch S1E6` | Episode screen grabs, reference-image search, image tagging, bible search |
-| | skills `card-round`, `friend-review`, `lore-pass`; agent `card-art-director` | inside `products/` | Card painting rounds and reviews for that deck |
-| | copy of `mtg` | — | Duplicate of 11; use 11 |
-| | `products/tools/localgen/gpu_lock.py` | `python3 gpu_lock.py status`; `python3 gpu_lock.py run --label X --gb N -- <command>` | The machine-wide GPU queue: heavy local jobs run one at a time, in arrival order |
-| | `products/tools/layout.py`, `layout_check.py` | `python3 layout.py plan`; `python3 layout_check.py <card> <layout.json>` | Plan a card's panels and draw the guide image; measure drift |
-| | `proxymagic/printing/upscale.py` | through `mtg print` or the mtg-cards `print_deck` tool | Upscale card art with Upscayl to print size with bleed |
-| | card painting, in `products/themes/rick-and-morty/` | `tools/card_round.py decks/<deck> "<Name>"` | The entry point for painting one card; `polish.py` adds title, mana and text and upscales; `review_board.py` is the review page |
-| | `tools/prompt_writer.py` (same theme) | `--paint`; `--edit-from <card> --edit-prompt <file>`; `--edit-from <card> --relight`; `--cutout-test <art>` | Paint, edit, relight or cut out card art through fal (paid, about $0.15 a card) |
-| | `tools/breakout_scalpel.py` (same theme) | `clip --segment vision` | Cut a subject out and lay it over the frame; macOS Vision is the free option |
-| | `tools/tag_images.py`, `search.py`, `find_refs.py`, `print_prep.py` (same theme) | run from the theme folder | Tag reference images; search bible and images by meaning (local embeddings); find reference images; print files at 800 dpi with bleed |
-| | `tools/paper_mcp.py` (same theme) | Python import | A plain client for Paper's server, so a script can write to Paper |
+| 13 proxy-magic | Previous proxy product | Historical checkout | Current deck, image, and print tools live in 29. |
 | 50 losing-loonies/LSTM_AI_Stock_Predictor | `run_live_signals.py`, `run_backtest_v4.py`, `research/evaluate.py` | `python <file>` | Stock forecaster and its sealed-holdout evaluation |
 | | `run_significance.py`, `research/gate.py`, `research/score_holdout.py` | `python <file>` | Whether a result beats seed noise; accept or reject with a penalty for the number of tries; a once-only holdout score |
 | | `TrainingData/featuresPy/insiderbuying.py` | `python insiderbuying.py` | Insider buys from SEC Form 4 filings, no key |
@@ -180,6 +168,19 @@ All 44, version 0.23.0. Output is `image.png` in the current folder unless `--ou
 | 28 NerdoDivergent | `bin/pebbl-check` | Stop hook | Holds a session that changed files without a pebbl entry |
 | 29 proxy-pipeline | `pipeline` | `uv run pipeline <module> <command> --theme T --deck D` | Layered Magic proxy card pipeline. Modules: `doctor`, `cards`, `theme`, `paper-art` (sketch, owner's pick, paint), `cutout` (background removal and matte), `compose` (layout, text, upscale, print finish), `frames`, `plating`, `plate-lab`, `board`, `studio` |
 | | `scripts/qwen_edit.py` | `.venv/bin/python scripts/qwen_edit.py --image1 a.png --prompt "..." --out out.png` | One Qwen image edit through a running ComfyUI |
+| | `products/tools/with-keys`, `set-key` | `with-keys <command>`; `set-key <NAME>` | Run a command with API keys from the Keychain; store a key |
+| | `vendor/tcg-mint` (`mint`) | see its README | Render card images from card data through headless Chromium |
+| | theme tools in `products/themes/rick-and-morty/tools/` | from the theme folder, e.g. `python3 -I tools/grab_episodes.py --fetch S1E6` | Episode screen grabs, reference-image search, image tagging, bible search |
+| | skills `card-round`, `friend-review`, `lore-pass`; agent `card-art-director` | inside `products/` | Card painting rounds and reviews for that deck |
+| | `mtg`, `mtg-mcp` | `uv run mtg` or `uv run mtg-mcp` | Production card index, Commander checks, existing-art gallery, order XML, and print ledger |
+| | `products/tools/localgen/gpu_lock.py` | `python3 gpu_lock.py status`; `python3 gpu_lock.py run --label X --gb N -- <command>` | The machine-wide GPU queue: heavy local jobs run one at a time, in arrival order |
+| | `products/tools/layout.py`, `layout_check.py` | `python3 layout.py plan`; `python3 layout_check.py <card> <layout.json>` | Plan a card's panels and draw the guide image; measure drift |
+| | `proxymagic/printing/upscale.py` | through `mtg print` or the mtg-cards `print_deck` tool | Upscale card art with Upscayl to print size with bleed |
+| | card painting, in `products/themes/rick-and-morty/` | `tools/card_round.py decks/<deck> "<Name>"` | The entry point for painting one card; `polish.py` adds title, mana and text and upscales; `review_board.py` is the review page |
+| | `tools/prompt_writer.py` (same theme) | `--paint`; `--edit-from <card> --edit-prompt <file>`; `--edit-from <card> --relight`; `--cutout-test <art>` | Paint, edit, relight or cut out card art through fal (paid, about $0.15 a card) |
+| | `tools/breakout_scalpel.py` (same theme) | `clip --segment vision` | Cut a subject out and lay it over the frame; macOS Vision is the free option |
+| | `tools/tag_images.py`, `search.py`, `find_refs.py`, `print_prep.py` (same theme) | run from the theme folder | Tag reference images; search bible and images by meaning (local embeddings); find reference images; print files at 800 dpi with bleed |
+| | `tools/paper_mcp.py` (same theme) | Python import | A plain client for Paper's server, so a script can write to Paper |
 | 31 fairland-rv-census | `scripts/stac_inventory.py` | `uv run python scripts/stac_inventory.py` | Lists aerial and satellite scenes over an area, no key |
 | 32 loom | `loom` | — | Frozen 2026-11-09; do not run |
 | 33 lumr | `ytscript` | `uv run --project "P/33 lumr/ytscript" ytscript <url-or-id> [--timestamps --no-handoff]` | YouTube transcript saved as a file and a pebbl handoff |
@@ -242,5 +243,5 @@ No tools: 50/Astrology-Stock-Bot and 50/Copying-DJT-Trades (empty, gone from Git
 | `com.learnlater.friday` | `learn.py` Friday digest | Friday 17:00 |
 | `com.proxymagic.gpu-lock-check` | GPU lock check for image-edit | Every 2 minutes |
 | `com.proxymagic.model-check` | `~/factory/model-check/run.sh` | 1st of each month, 09:10 |
-| `com.proxymagic.sync-refs` | reference sync in 13 | 03:30; failing, macOS blocks it from `~/Documents` |
+| `com.proxymagic.sync-refs` | reference sync in 29 | 03:30. Previously blocked by macOS access to Documents. The migrated job has not been verified against Drive |
 | `sh.brew.ollama` | Ollama | Always |

@@ -47,7 +47,7 @@ Keep downloads in the session scratchpad, never in a repo: they are other people
 
 ## Images
 
-Heavy local image jobs share one GPU. The image-edit MCP queues by itself and needs ComfyUI running: its `status` tool says who holds the GPU and, when ComfyUI is down, the command that starts it; `free_memory` unloads idle models. Wrap any other local job over about 10 GB in `gpu_lock.py run --label <name> --gb <N> -- <command>` (in 13 proxy-magic, `products/tools/localgen/`).
+Heavy local image jobs share one GPU. The image-edit MCP queues by itself and needs ComfyUI running: its `status` tool says who holds the GPU and, when ComfyUI is down, the command that starts it; `free_memory` unloads idle models. Wrap any other local job over about 10 GB in `gpu_lock.py run --label <name> --gb <N> -- <command>` (in 29 proxy-pipeline, `products/tools/localgen/`).
 
 | Need | Tool | Cost |
 |---|---|---|
@@ -55,12 +55,12 @@ Heavy local image jobs share one GPU. The image-edit MCP queues by itself and ne
 | A new image from a hosted model (nano-banana, gpt-image, Seedream, Flux, Ideogram, Recraft and more) | `generate` skill | Paid per call, under its budget cap |
 | Change one boxed area and keep every other pixel | image-edit MCP `edit_region`, then `judge_edit` for a verdict | Free; minutes |
 | Change a whole image by instruction, **relighting and recolouring included** | image-edit MCP `edit_region` with the box set to the whole image (local Qwen-Image-Edit). Other local models: `mflux-generate-flux2-edit`, `mflux-generate-flux3-edit`. Hosted: `generate --ref <image>` | Free; about a minute for a 1024-pixel image |
-| Relight a painted Magic card, or change one thing on it | `prompt_writer.py --edit-from <card> --relight` in 13 (guide: `products/painting/20.03 Relight a paint.md`) | About $0.15 a card |
+| Relight a painted Magic card, or change one thing on it | `prompt_writer.py --edit-from <card> --relight` in 29 (guide: `products/painting/20.03 Relight a paint.md`) | About $0.15 a card |
 | **Upscale** | `upscayl-bin` inside Upscayl.app (seven 4x models) | Free and fast; `mflux-upscale-seedvr2` only when asked |
-| **Cut out** a subject or remove a background | `swift ~/dev-tools/bin/cutout.swift <image> <out.png>` (macOS Vision; `--mask` or `--crop`). Card art has its own: `pipeline cutout` in 29, `breakout_scalpel.py clip` in 13 | Free; about a second |
+| **Cut out** a subject or remove a background | `swift ~/dev-tools/bin/cutout.swift <image> <out.png>` (macOS Vision; `--mask` or `--crop`). Card art has its own: `pipeline cutout` in 29, `breakout_scalpel.py clip` in 29 | Free; about a second |
 | Inpaint by mask, control by edge or depth, variations, try-on, train a style | `mflux-generate-fill`, `-controlnet`, `-depth`, `-redux`, `-in-context-catvton`, `mflux-train` | Free, but their weights are not downloaded: tens of GB on first use, ask first |
 | Convert, resize, optimise | `magick`, `sips`, `cwebp`, `pngquant`, `ffmpeg` | Instant |
-| Tag a folder of images, or search images and text by meaning | `tag_images.py` and `search.py` in 13 (`products/themes/rick-and-morty/tools/`) | Tagging defaults to a paid model; search is local |
+| Tag a folder of images, or search images and text by meaning | `tag_images.py` and `search.py` in 29 (`products/themes/rick-and-morty/tools/`) | Tagging defaults to a paid model; search is local |
 | Magic proxy card art, sketch to print | `pipeline` (29 proxy-pipeline, run from its folder) | Stops for the owner's pick; paid and GPU steps are opt-in |
 
 The catalog lists all 44 `mflux` commands by job. The weights already downloaded are Flux 2 klein, Flux 3 klein, ERNIE-Image Turbo, Qwen-Image 2.1 Turbo (pass `-m qwen-image-2.1-turbo`: the default model of that command is not downloaded) and Qwen-Image-Edit 2511. Use an `mflux` text-to-image command only when the owner names the model. ComfyUI (26 comfyui) holds Qwen-Image 2512 and Qwen-Image-Edit 2511 and is started by hand; the image-edit MCP and `scripts/qwen_edit.py` in 29 both drive it.
@@ -129,7 +129,7 @@ Loom 3 is the owner's pipeline; its source is `~/factory/agentbox` (`LOOM3.md`).
 | A command was blocked | That is the guard hook on every shell command and file write. It stops pushes and PRs the owner didn't ask for, destructive git and delete commands, admin commands and reads of key files. Don't route around it: write the friction line from the global instructions and carry on |
 | A change inside `~/factory/agentbox` | `make test` there before `/ship` |
 | A public link to something running locally | `secure-public-url` skill; `scripts/studio-public-url.sh` in 41 is for DropList only |
-| A fal, Gemini or OpenAI key for a command | `products/tools/with-keys <command>` in 13 proxy-magic reads it from the Keychain; `set-key <NAME>` stores one. Never paste a key into a file |
+| A fal, Gemini or OpenAI key for a command | `products/tools/with-keys <command>` in 29 proxy-pipeline reads it from the Keychain; `set-key <NAME>` stores one. Never paste a key into a file |
 
 ## Notes, links and documents in
 
@@ -189,7 +189,7 @@ All in 33 lumr, run from its folder (commands in the catalog). The YouTube login
 
 | Need | Tool |
 |---|---|
-| Magic cards, rulings, deck checks | mtg-cards MCP. The `mtg` command in 11 is the same code; 13 holds a copy: don't add a third |
+| Magic cards, rulings, deck checks | mtg-cards MCP or `uv run mtg` in 29 proxy-pipeline. The production deck, card index, and print assets live in 29. The public standalone toolkit is in 11 |
 | Stock prices and financials | The Massive wrapper `glassdoor_stock/massive.py` in 50/Glassdoor-AI-Stock-Trader (pages and retries on 429). 50/congress-trading-investigation (`source_code/lib/data_massive.py`) and 50/Satellite_Stock_Predictor (`fetch_prices.py`) have their own Massive clients: reuse one, don't write a fourth |
 | Congress trades | `source_code/lib/data_quiver.py` in 50/congress-trading-investigation (paid Quiver key) |
 | Whether a backtest result is real | `run_significance.py` and `research/gate.py` in 50/LSTM_AI_Stock_Predictor, before believing any strategy claim |
