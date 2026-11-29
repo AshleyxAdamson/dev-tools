@@ -92,15 +92,26 @@ The catalog lists all 44 `mflux` commands by job. The weights already downloaded
 | Read or search email | Himalaya with the appropriate account configuration |
 | The owner's Google Calendar and Drive | The Calendar and Drive connectors |
 | Google Drive from the command line | `rclone` (remotes `gdrive` and `park-drive`) |
-| Park mail, Drive and records | `bin/mail` (Himalaya), `bin/drive`, and `bin/park` inside 36 |
+| Park Drive and records | `bin/drive` and `bin/park` inside 36 |
 
 Before an email send, check this section first. Himalaya is the only sending route. A signed-in browser, mail app, or connector never selects the sender or substitutes for Himalaya.
+
+**Ashley Gmail on the Studio** — When Ashley says “my Ashley email” or “my Ashley Gmail,” use the Gmail address configured in Himalaya's `park` account. Use the wrapper below, including for mail outside the park project.
+
+```bash
+cd "/Users/gxa/Documents/Code/10-19 Projects/36 Mobile-Home-Parks"
+./bin/mail account list
+```
+
+The wrapper loads `mail/himalaya.toml` from the private Mobile-Home-Parks project. In `[accounts.park]`, read `smtp.sasl.plain.username` and pass that address explicitly as `--from` with `./bin/mail --account park message compose`.
+
+A bare `himalaya account list` can say “No configuration found” because the Studio has no default config. Check the wrapper before reporting that Ashley Gmail is unavailable. If you need to check the IMAP connection, run `./bin/mail --account park mailbox list`.
 
 1. Resolve the sender from the owner's request or an explicit project convention. If neither establishes the address, ask which address to use. A recipient's address, the browser login, and the only configured account are each insufficient to choose the sender.
 2. Run `account list` for the relevant Himalaya configuration and verify which address belongs to the account using its configuration or project instructions. In Himalaya 2, pass `--account` and `--from` explicitly to `message compose`. Without `--send` or `--save`, it prints a local draft. Before sending, check the draft's `From` and recipients against the request, then use the same `--account` to send.
 3. Send only when the owner has authorized the message. If the intended sender cannot be verified or its account cannot send, stop and report the missing account or connection. Keep the draft for the intended sender.
 
-On the Studio, the verified Himalaya configuration is the `park` account through `bin/mail` inside `36 Mobile-Home-Parks`. See that project's `CLAUDE.md` for its address. The wrapper is for park mail and its account leaves `From` blank unless supplied. Plain `himalaya` has no default config here, and a personal or Nimbus sending route still needs to be verified before use.
+Verify a separate Himalaya route before sending from any other requested address, including Nimbus.
 
 ## Language models and other agents
 
