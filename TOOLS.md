@@ -129,7 +129,7 @@ Loom 3 is the owner's pipeline; its source is `~/factory/agentbox` (`LOOM3.md`).
 | A command was blocked | That is the guard hook on every shell command and file write. It stops pushes and PRs the owner didn't ask for, destructive git and delete commands, admin commands and reads of key files. Don't route around it: write the friction line from the global instructions and carry on |
 | A change inside `~/factory/agentbox` | `make test` there before `/ship` |
 | A public link to something running locally | `secure-public-url` skill; `scripts/studio-public-url.sh` in 41 is for DropList only |
-| A fal, Gemini or OpenAI key for a command | `products/tools/with-keys <command>` in 29 proxy-pipeline reads it from the Keychain; `set-key <NAME>` stores one. Never paste a key into a file |
+| A fal, Gemini or OpenAI key for a command | `products/tools/with-keys <command>` in 29 proxy-pipeline reads it from the Keychain. Store one with `products/tools/set-key <NAME>`. Never paste a key into a file |
 
 ## Notes, links and documents in
 
