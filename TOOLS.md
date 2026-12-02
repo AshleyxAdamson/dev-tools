@@ -190,7 +190,7 @@ All in 33 lumr, run from its folder (commands in the catalog). The YouTube login
 | Need | Tool |
 |---|---|
 | Magic cards, rulings, deck checks | mtg-cards MCP or `uv run mtg` in 29 proxy-pipeline. The production deck, card index, and print assets live in 29. The public standalone toolkit is in 11 |
-| Browse designed decks on a phone | `bin/deck-library` in 29 proxy-pipeline: read-only chosen proofs and deck lists over Tailscale. Use `bin/card-review` there to review, approve, or revise artwork |
+| Browse or review decks on a phone | `bin/deck-library reviewer` in 29 proxy-pipeline exposes the production Set Reviewer with feedback through the existing public link. `bin/card-review start` opens that same reviewer locally |
 | Stock prices and financials | The Massive wrapper `glassdoor_stock/massive.py` in 50/Glassdoor-AI-Stock-Trader (pages and retries on 429). 50/congress-trading-investigation (`source_code/lib/data_massive.py`) and 50/Satellite_Stock_Predictor (`fetch_prices.py`) have their own Massive clients: reuse one, don't write a fourth |
 | Congress trades | `source_code/lib/data_quiver.py` in 50/congress-trading-investigation (paid Quiver key) |
 | Whether a backtest result is real | `run_significance.py` and `research/gate.py` in 50/LSTM_AI_Stock_Predictor, before believing any strategy claim |
