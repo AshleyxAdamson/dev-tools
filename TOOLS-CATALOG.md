@@ -20,6 +20,7 @@ For agents. Every tool found on this Mac, by where it lives. `~/dev-tools/TOOLS.
 | `skill-builder` | `~/dev-tools/skills` | Build or audit a skill |
 | `video-grab` | `~/dev-tools/skills` | Screens, transcript and file from a YouTube video. `scripts/grab.py search "<query>"`, `fetch <url> --out <dir>`, `at <video-folder> <times>` (exact frames from a video already fetched) |
 | `learn-later`, `socratic-tutor` | `P/38 life-management/00-09 System/01 Tools/01.02 Learn later/skills` | Learning queue; structured tutoring |
+| `matchup-report` | `P/41 army-builder/.agents/skills/matchup-report` | Run `$matchup-report` for one Warhammer 40,000 matchup PDF from a saved DropList roster, with both armies’ current datasheets and detachment stratagems, battle footage and list research, combat odds, and annotated battlefield maps |
 | `ship`, `state`, `longrun`, `checkup` | `~/.claude/skills` | Land work on main; show leftovers; long runs; weekly pipeline repair |
 | `secure-public-url` | `~/.claude/skills` | Publish a local service through Tailscale Funnel, sandboxed |
 | `grilling` (`grill-me` calls it), `tdd`, `pr`, `retro`, `show-me`, `writing-for-agents` | `~/.claude/skills` | Interview a plan; test-first work; PR body; retrospective; visual explainer; docs for agents |
