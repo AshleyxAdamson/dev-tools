@@ -20,7 +20,6 @@ For agents. Every tool found on this Mac, by where it lives. `~/dev-tools/TOOLS.
 | `skill-builder` | `~/dev-tools/skills` | Build or audit a skill |
 | `video-grab` | `~/dev-tools/skills` | Screens, transcript and file from a YouTube video. `scripts/grab.py search "<query>"`, `fetch <url> --out <dir>`, `at <video-folder> <times>` (exact frames from a video already fetched) |
 | `learn-later`, `socratic-tutor` | `P/38 life-management/00-09 System/01 Tools/01.02 Learn later/skills` | Learning queue; structured tutoring |
-| `matchup-report` | `P/41 army-builder/.agents/skills/matchup-report` | Run `$matchup-report` for one Warhammer 40,000 matchup PDF from a saved DropList roster, with both armies’ current datasheets and detachment stratagems, battle footage and list research, combat odds, and annotated battlefield maps |
 | `ship`, `state`, `longrun`, `checkup` | `~/.claude/skills` | Land work on main; show leftovers; long runs; weekly pipeline repair |
 | `secure-public-url` | `~/.claude/skills` | Publish a local service through Tailscale Funnel, sandboxed |
 | `grilling` (`grill-me` calls it), `tdd`, `pr`, `retro`, `show-me`, `writing-for-agents` | `~/.claude/skills` | Interview a plan; test-first work; PR body; retrospective; visual explainer; docs for agents |
@@ -223,6 +222,7 @@ All 44, version 0.23.0. Output is `image.png` in the current folder unless `--ou
 | 40 essay-check | `eval/detector/score.py` | `.venv/bin/python -I score.py` in `eval/detector/` | Scores every essay in the eval corpus with a local AI-text detector; ranks, gives no verdict. `detector_lib.py` holds the model |
 | | `server/extract/docx.ts`, `pdf.ts`; `eval/scripts/print_pdf.js` | imports; `node print_pdf.js <playwright dir> in.html out.pdf` | Text from Word and PDF files, flagging hidden text; HTML to PDF |
 | 41 army-builder | `fetch-core-rules`, `fetch-stratagems`, `fetch-datasheets`, `fetch-meta` | `npm run <name>` | Warhammer rules, stratagems, datasheets and tournament stats |
+| | `.agents/skills/matchup-report` | Invoke `$matchup-report` inside DropList | Build one Warhammer 40,000 matchup PDF from a saved DropList roster, with both armies’ current datasheets and detachment stratagems, battle footage and list research, combat odds, and annotated battlefield maps |
 | | `scripts/battlefield_maps.py` | `python3 scripts/battlefield_maps.py list`; `python3 scripts/battlefield_maps.py render SCENE.json OUTPUT.svg` | Choose a stored Warhammer 40,000 layout for a matchup and draw deployment and tactical overlays in SVG |
 | | `ocr-codex` | `npm run ocr-codex -- <pdf>` | OCR of codex photos with macOS Vision and deskew |
 | | `icons`, `portraits` | `npm run icons` | Unit art into web masks and images |
