@@ -222,6 +222,7 @@ All 44, version 0.23.0. Output is `image.png` in the current folder unless `--ou
 | 40 essay-check | `eval/detector/score.py` | `.venv/bin/python -I score.py` in `eval/detector/` | Scores every essay in the eval corpus with a local AI-text detector; ranks, gives no verdict. `detector_lib.py` holds the model |
 | | `server/extract/docx.ts`, `pdf.ts`; `eval/scripts/print_pdf.js` | imports; `node print_pdf.js <playwright dir> in.html out.pdf` | Text from Word and PDF files, flagging hidden text; HTML to PDF |
 | 41 army-builder | `fetch-core-rules`, `fetch-stratagems`, `fetch-datasheets`, `fetch-meta` | `npm run <name>` | Warhammer rules, stratagems, datasheets and tournament stats |
+| | `scripts/battlefield_maps.py` | `python3 scripts/battlefield_maps.py list`; `python3 scripts/battlefield_maps.py render SCENE.json OUTPUT.svg` | Choose a stored Warhammer 40,000 layout for a matchup and draw deployment and tactical overlays in SVG |
 | | `ocr-codex` | `npm run ocr-codex -- <pdf>` | OCR of codex photos with macOS Vision and deskew |
 | | `icons`, `portraits` | `npm run icons` | Unit art into web masks and images |
 | | `scripts/studio-public-url.sh`, `deploy-studio.sh` | `scripts/studio-public-url.sh [--rotate\|--off]` | Deploy DropList and publish its link |
