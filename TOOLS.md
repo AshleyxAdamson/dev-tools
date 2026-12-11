@@ -60,7 +60,7 @@ Heavy local image jobs share one GPU. The image-edit MCP queues by itself and ne
 
 | Need | Tool | Cost |
 |---|---|---|
-| A new image, free and private | image-edit MCP `generate_image` (local Qwen) | Free; minutes |
+| A new image, free and private | image-edit MCP `generate_image` (local Qwen by default, `model: "ideogram-4.6"` for Ideogram 4.6 Dev) | Free; minutes |
 | A new image from a hosted model (nano-banana, gpt-image, Seedream, Flux, Ideogram, Recraft and more) | `generate` skill | Paid per call, under its budget cap |
 | Change one boxed area and keep every other pixel | image-edit MCP `edit_region`, then `judge_edit` for a verdict | Free; minutes |
 | Change a whole image by instruction, **relighting and recolouring included** | image-edit MCP `edit_region` with the box set to the whole image (local Qwen-Image-Edit). Other local models: `mflux-generate-flux2-edit`, `mflux-generate-flux3-edit`. Hosted: `generate --ref <image>` | Free; about a minute for a 1024-pixel image |

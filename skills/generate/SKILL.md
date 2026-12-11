@@ -9,6 +9,8 @@ description: Generate images and video through pay-as-you-go aggregators (kie.ai
 
 When the user says `90s anime`, requests a photo-to-anime edit, or follows up on an established 90s anime illustration, apply [1990s Anime Photo Illustration](../1990s-anime-photo-illustration/SKILL.md) before preparing the edit.
 
+For local Ideogram 4.6 Dev text-to-image on the Studio, call `image-edit.generate_image` with `model: "ideogram-4.6"`. If ComfyUI or the weights are unavailable, report the local blocker and ask before using a paid provider.
+
 For new hosted illustrations, pass each source photo as `--ref` in its own edit with `--n 1` by default. For corrections, pass the existing illustration selected by the skill as the edit target. Hosted local file references require `--provider fal`. Apply the budget checks below and keep the same `--out` directory across calls so they share the spend ledger.
 
 ## Cardinal rules

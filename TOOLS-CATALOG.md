@@ -31,7 +31,7 @@ For agents. Every tool found on this Mac, by where it lives. `~/dev-tools/TOOLS.
 | Name | Source | Does |
 |---|---|---|
 | mtg-cards | `P/29 proxy-pipeline` | Magic card search, rulings, tags, deck checks, art choice and print orders |
-| image-edit | `P/29 proxy-pipeline/products/tools/localgen/server.py` | `generate_image`, `edit_region`, `judge_edit` (verdict on a before and after), `read_text`, `read_mana`, `replace_mana` (redraw a card's mana cost), `plan_card_edit`, `card_edit_status`, `status` (who holds the GPU), `free_memory` |
+| image-edit | `P/29 proxy-pipeline/products/tools/localgen/server.py` | `generate_image` (Qwen by default, optional local `ideogram-4.6` with ComfyUI 0.48.0+ and the official BF16 weights), `edit_region`, `judge_edit` (verdict on a before and after), `read_text`, `read_mana`, `replace_mana` (redraw a card's mana cost), `plan_card_edit`, `card_edit_status`, `status` (who holds the GPU), `free_memory` |
 | paper | Paper app at `127.0.0.1:29979` | Read and write designs; down when the app is closed |
 | lumr-studio plugin | `P/33 lumr/studio/plugins/lumr-studio` (clone at `~/lumr-studio`) | Transcribe, cut, assemble and render one video |
 | Gmail, Calendar, Drive, Figma, Claude in Chrome, built-in browser | The Claude app | Connectors; not configured in `~/.claude.json` |
