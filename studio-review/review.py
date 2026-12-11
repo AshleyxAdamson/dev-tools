@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 from html.parser import HTMLParser
 from urllib.parse import quote, urlsplit
-from browser import Browser, WEB_PORT, configure, load_access, web_route
+from browser import Browser, WEB_PORT, active_access, configure, load_access, web_route
 
 ROOT = Path.home() / 'factory/data/studio-review'
 BACKEND = 'http://127.0.0.1:17847'
@@ -166,7 +166,7 @@ def check(host, path, expected=None):
 def browser_route():
     host, _ = identity()
     web = host.split(':')[0] + ':' + WEB_PORT
-    settings = load_access()
+    settings = active_access(ROOT)
     web_route(tailscale('serve', 'status'), web, settings['prefix'], BACKEND)
     return Browser(web, settings)
 
@@ -231,7 +231,7 @@ def main():
         parser.error('supply files or exactly one management action')
     try:
         if args.code or args.rotate_code:
-            settings = configure(ROOT, rotate=True) if args.rotate_code else load_access()
+            settings = configure(ROOT, rotate=True) if args.rotate_code else active_access(ROOT)
             code = settings['code']
             print('-'.join(code[i:i+4] for i in range(0, len(code), 4)))
         elif args.revoke:

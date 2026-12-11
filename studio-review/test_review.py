@@ -130,6 +130,31 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 browser.public_addresses('invalid.example')
 
+    def test_interrupted_rotation_disables_old_sessions_until_retry(self):
+        access = self.folder / 'credentials'
+        verifier = self.root / '.browser.json'
+        replace = os.replace
+        with patch.object(browser, 'ACCESS', access):
+            previous = browser.configure(self.root)
+            for failed_file in (access, verifier):
+                def fail(source, dest):
+                    if dest == failed_file:
+                        raise OSError('simulated write failure')
+                    replace(source, dest)
+
+                with patch.object(os, 'replace', fail), self.assertRaisesRegex(ValueError, 'disabled'):
+                    browser.configure(self.root, rotate=True)
+                self.assertFalse(verifier.exists())
+                with self.assertRaisesRegex(ValueError, 'out of sync'):
+                    browser.active_access(self.root)
+                with self.assertRaisesRegex(ValueError, 'out of sync'):
+                    browser.configure(self.root)
+                restored = browser.configure(self.root, rotate=True)
+                self.assertEqual(browser.active_access(self.root), restored)
+                self.assertNotEqual(restored['code'], previous['code'])
+                self.assertEqual(restored['prefix'], previous['prefix'])
+                previous = restored
+
     def test_no_failed_publication(self):
         (self.root / 'browser').mkdir()
         with (patch.object(review, 'ROOT', self.root), patch.object(review, 'browser_route') as route):

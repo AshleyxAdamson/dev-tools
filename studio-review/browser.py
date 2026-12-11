@@ -1,4 +1,5 @@
 """Code-gated reviews on one isolated path of the Studio's existing HTTPS relay."""
+import fcntl
 import hashlib
 import http.client
 import ipaddress
@@ -20,9 +21,13 @@ ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 
 def write_private(dest, record):
-    with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False, mode='w') as temp:
-        json.dump(record, temp)
-    os.replace(temp.name, dest)
+    temp = tempfile.NamedTemporaryFile(dir=dest.parent, delete=False, mode='w')
+    try:
+        with temp:
+            json.dump(record, temp)
+        os.replace(temp.name, dest)
+    finally:
+        Path(temp.name).unlink(missing_ok=True)
 
 
 def load_access():
@@ -36,19 +41,52 @@ def load_access():
     return settings
 
 
+def server_record(settings):
+    # The server can verify the high-entropy code but cannot read the original.
+    verifier = hashlib.sha256(settings['code'].encode()).hexdigest()
+    return {'prefix': settings['prefix'], 'verifier': verifier}
+
+
+def active_access(root):
+    settings = load_access()
+    path = root / '.browser.json'
+    if not path.is_file() or json.loads(path.read_text()) != server_record(settings):
+        raise ValueError('Browser access is out of sync. Check the rotation runbook before sharing a code.')
+    return settings
+
+
 def configure(root, rotate=False):
+    # An installer must never restore a stale verifier during a rotation.
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        return configure_locked(root, rotate)
+    finally:
+        os.close(fd)
+
+
+def configure_locked(root, rotate):
+    path = root / '.browser.json'
     if ACCESS.exists():
+        if not rotate:
+            return active_access(root)
         settings = load_access()
-    elif rotate or (root / '.browser.json').exists():
+    elif rotate or path.exists():
         raise ValueError('Missing access record. Recover it before changing the live route.')
     else:
         settings = {'prefix': '/reviews-' + secrets.token_hex(24) + '/'}
-    if rotate or 'code' not in settings:
+    if rotate:
+        # No two-file atomic rename. Retire all sessions before committing a
+        # new code so a failed second write cannot leave old sessions valid.
+        path.unlink(missing_ok=True)
+    try:
         settings['code'] = ''.join(secrets.choice(ALPHABET) for _ in range(16))
         write_private(ACCESS, settings)
-    # The server can verify the high-entropy code but cannot read the original.
-    verifier = hashlib.sha256(settings['code'].encode()).hexdigest()
-    write_private(root / '.browser.json', {'prefix': settings['prefix'], 'verifier': verifier})
+        write_private(path, server_record(settings))
+    except OSError as exc:
+        if rotate:
+            raise ValueError('Browser access disabled. Resolve the write failure and retry --rotate-code.') from exc
+        raise
     return settings
 
 
