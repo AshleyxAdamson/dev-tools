@@ -21,7 +21,7 @@ For agents. Every tool found on this Mac, by where it lives. `~/dev-tools/TOOLS.
 | `video-grab` | `~/dev-tools/skills` | Screens, transcript and file from a YouTube video. `scripts/grab.py search "<query>"`, `fetch <url> --out <dir>`, `at <video-folder> <times>` (exact frames from a video already fetched) |
 | `learn-later`, `socratic-tutor` | `P/38 life-management/00-09 System/01 Tools/01.02 Learn later/skills` | Learning queue; structured tutoring |
 | `ship`, `state`, `longrun`, `checkup` | `~/.claude/skills` | Land work on main; show leftovers; long runs; weekly pipeline repair |
-| `secure-public-url` | `~/.claude/skills` | Publish a local service through Tailscale Funnel, sandboxed |
+| `secure-public-url` | `~/.claude/skills` | Sandbox and verify explicitly requested public services. Use `studio-review` for owner reviews. |
 | `grilling` (`grill-me` calls it), `tdd`, `pr`, `retro`, `show-me`, `writing-for-agents` | `~/.claude/skills` | Interview a plan; test-first work; PR body; retrospective; visual explainer; docs for agents |
 | `assemble-takes`, `splice-clips`, `tight-cut`, `ui-feedback`, `what-to-cut` | lumr-studio plugin | Video editing on one source video |
 | `anti-ai-writing`, `deal-chart`, `doctorg`, `longevity-scholar`, `aubrai-longevity`, `docx`, `pdf`, `pptx`, `xlsx`, `docs`, `google-workspace`, `skill-creator` and the rest | `~/.claude/skills/synced` | Skills synced from the Claude account. Their scripts include PDF form filling (`pdf`), deck text and thumbnails (`pptx`), tracked changes and comments (`docx`), formula recalculation (`xlsx`), a contract table builder (`deal-chart`). LibreOffice, pandoc and the Python and Node libraries they import are not installed on this Mac |
@@ -54,7 +54,8 @@ For agents. Every tool found on this Mac, by where it lives. `~/dev-tools/TOOLS.
 | `himalaya` | Email and the sole sending route | On the Studio, `P/36 Mobile-Home-Parks/bin/mail` loads the `park` account for Ashley Gmail, including for non-park mail. Bare `himalaya` has no default config. Follow “Mail and files” in `TOOLS.md` to verify the address. |
 | `ffmpeg`, `pdftotext` and `pdftoppm` (poppler), `jq`, `rg`, `fd`, `bat`, `tree`, `wget`, `shellcheck` | Media, PDF, search and shell helpers | Ready |
 | `gh` | GitHub | Signed in |
-| `tailscale` | Tailnet and Funnel | Active; use it through `secure-public-url` |
+| `~/dev-tools/bin/studio-review` | Host a private Studio review, verified over HTTPS | `~/dev-tools/bin/studio-review FILE [ASSET ...]` or `--revoke URL`. See `~/dev-tools/studio-review/README.md`. |
+| `tailscale` | Private Serve and public Funnel | Use `studio-review` for owner files. Only use Funnel with explicit public authorization and `secure-public-url`. |
 | `macmon` | Apple Silicon CPU and GPU monitor | Ready |
 | `uv`, `bun`, `pnpm`, `fnm`, `rustup`, `tmux`, `direnv`, `geckodriver` | Runtimes and helpers | Ready |
 

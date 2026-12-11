@@ -57,10 +57,10 @@ Before rendering, the prose must read like Ashley wrote it, not like an AI. Run 
 
 ```
 DYLD_FALLBACK_LIBRARY_PATH=$(brew --prefix)/lib python3 ~/.claude/skills/research-planner/render_pdf.py \
-  --dir "<package folder>" --title "..." --subtitle "..." --meta "..." --tag "21.NN" --theme <name>
+  --dir "<package folder>" --title "..." --subtitle "..." --meta "..." --tag "21.NN" --theme <name> --no-open
 ```
 
-Auto-discovers the folder's `NN-*.md` files and emits a cover, a contents list with real page numbers, running chapter headers, and the design below. On success it **reveals the finished PDF in Finder** (pass `--no-open` for headless/cron runs or when batch-rendering). Needs `pip install weasyprint markdown` (true `target-counter` page numbers + `string-set` running headers). Drop a `labels.json` (`{"01-foo.md": "Foo"}`) for section labels.
+Auto-discovers the folder's `NN-*.md` files and emits a cover, a contents list with real page numbers, running chapter headers, and the design below. Inspect the finished PDF, publish it with `~/dev-tools/bin/studio-review FILE` and give Ashley the verified private link per `~/dev-tools/TOOLS.md`. Needs `pip install weasyprint markdown` (true `target-counter` page numbers + `string-set` running headers). Drop a `labels.json` (`{"01-foo.md": "Foo"}`) for section labels.
 
 **Theme per subject.** `--theme <name>` (or a `theme.json` in the folder: `{"theme": "care"}`, plus optional per-token overrides) picks the palette + type. Specialize the design to the subject and its reader:
 - `care` — warm, humane healthcare brand (muted pine-green, serif body): for a patient/caregiver audience navigating illness.

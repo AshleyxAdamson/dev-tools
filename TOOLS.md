@@ -8,6 +8,15 @@ A number like "33 lumr" is a folder under `~/Documents/Code/10-19 Projects/`. "5
 
 **Keeping it true:** a new tool gets its catalog row in the same change; if it overlaps a job here it gets a row here too, and its own description names the sibling to use instead. Edit both files in `~/dev-tools` and land them with `/ship`.
 
+## Review from my phone or another computer
+
+Assume the Studio is unattended. Give Ashley the verified private HTTPS link in chat for anything made for review. A path on the Studio or opening a window there is only for your own checks. Keep explicit destinations and existing approved remote workspaces. Don't republish work that's already accessible there.
+
+- **Files and static previews.** Run `~/dev-tools/bin/studio-review "/path/to/review.html" "/path/to/images/cover.png"`. Give the entry file first, then name every required asset under its folder individually. A PDF or image needs only its own path. Only include final output. Check for secrets, third-party code, hidden metadata and unintended embedded material. Keep the URL out of Git and logs.
+- **Phone checks.** Make HTML responsive and self-contained with relative assets. Open the returned URL in a real browser at phone width, check images, navigation and controls, and fix failures before handoff. For editable files, give a phone-readable preview with the original download. Verify the document or media itself. Tailscale must be on under Ashley's account.
+- **Live workflows.** If the owner needs to submit feedback, save changes, sign in or call an API, exercise the actual secured app from its remote link. For new services follow the sandbox, hardening and verification steps in `~/.claude/skills/secure-public-url/`, using a dedicated private Serve port and owner identity check. Never forward an arbitrary local server, turn on Funnel or widen an existing audience for owner review.
+- **Failures and removal.** Fix the private path or report the exact blocker and put useful content inline. Never switch to a public host as a fallback. See `~/dev-tools/studio-review/README.md` for checks, supported formats and revocation. Only an explicit request for public access goes through the public workflow.
+
 ## Words out of a video or a recording
 
 | Need | Tool | Cost |
@@ -128,7 +137,7 @@ Loom 3 is the owner's pipeline; its source is `~/factory/agentbox` (`LOOM3.md`).
 | Land finished work on main | `/ship`, the only door. "Loom" means Loom 3. The old `loom` queue (32) is retired and its skills are gone; firstmate's merge flow is not used for the owner's repos |
 | A command was blocked | That is the guard hook on every shell command and file write. It stops pushes and PRs the owner didn't ask for, destructive git and delete commands, admin commands and reads of key files. Don't route around it: write the friction line from the global instructions and carry on |
 | A change inside `~/factory/agentbox` | `make test` there before `/ship` |
-| A public link to something running locally | `secure-public-url` skill; `scripts/studio-public-url.sh` in 41 is for DropList only |
+| Explicitly requested public access to a local service | Read `~/.claude/skills/secure-public-url/SKILL.md`. Keep unrelated services intact. The script in 41 is for DropList only. For private reviews use `studio-review` above. |
 | A fal, Gemini or OpenAI key for a command | `products/tools/with-keys <command>` in 29 proxy-pipeline reads it from the Keychain. Store one with `products/tools/set-key <NAME>`. Never paste a key into a file |
 
 ## Notes, links and documents in

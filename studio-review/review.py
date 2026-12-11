@@ -1,0 +1,208 @@
+"""Publish explicit, immutable copies for review via the Studio's private HTTPS route."""
+import argparse
+import base64
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import stat
+import subprocess
+import tempfile
+from html.parser import HTMLParser
+from urllib.parse import quote, urlsplit
+
+ROOT = Path.home() / 'factory/data/studio-review'
+BACKEND = 'http://127.0.0.1:17847'
+PORT = '8446'
+TYPES = {
+    'html': 'text/html; charset=utf-8', 'htm': 'text/html; charset=utf-8',
+    'css': 'text/css; charset=utf-8', 'js': 'text/javascript; charset=utf-8',
+    'pdf': 'application/pdf', 'txt': 'text/plain; charset=utf-8',
+    'md': 'text/plain; charset=utf-8', 'png': 'image/png', 'gif': 'image/gif',
+    'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'webp': 'image/webp', 'avif': 'image/avif',
+    'svg': 'image/svg+xml', 'mp4': 'video/mp4', 'webm': 'video/webm', 'mov': 'video/quicktime',
+    'mp3': 'audio/mpeg', 'm4a': 'audio/mp4', 'wav': 'audio/wav', 'ogg': 'audio/ogg',
+    'woff2': 'font/woff2', 'woff': 'font/woff',
+}
+DOWNLOADS = {'docx', 'xlsx', 'pptx', 'csv', 'tsv', 'zip', 'numbers', 'pages', 'rtf', 'epub'}
+TAILSCALE = '/opt/homebrew/bin/tailscale'
+
+
+def tailscale(*args):
+    return json.loads(subprocess.check_output([TAILSCALE, *args, '--json'], timeout=10))
+
+
+def identity():
+    state = tailscale('status')
+    me = state['Self']
+    login = state['User'][str(me['UserID'])]['LoginName']
+    dns = me['DNSName'].rstrip('.')
+    if (state['BackendState'] != 'Running' or not login or me.get('Tags')
+            or not re.fullmatch(r'[a-z0-9.-]+\.ts\.net', dns)):
+        raise ValueError('Expected a connected, user-owned Studio on Tailscale')
+    return dns + ':' + PORT, hashlib.sha256(login.encode()).hexdigest()
+
+
+def route(host, *, allow_missing=False):
+    state = tailscale('serve', 'status') or {}
+    tcp = state.get('TCP', {}).get(PORT)
+    web = {k: v for k, v in state.get('Web', {}).items() if k.endswith(':' + PORT)}
+    public = any(v and k.endswith(':' + PORT) for k, v in state.get('AllowFunnel', {}).items())
+    if allow_missing and not (tcp or web or public):
+        return False
+    if public or tcp != {'HTTPS': True} or web != {host: {'Handlers': {'/': {'Proxy': BACKEND}}}}:
+        raise ValueError('Expected dedicated private Serve route on 8446. Check studio-review/README.md')
+    return True
+
+
+class Scripts(HTMLParser):
+    """Authorize only inline code present at publication, including event handlers."""
+    def __init__(self):
+        super().__init__()
+        self.hashes = set()
+        self.script = False
+
+    def record(self, value):
+        sha = hashlib.sha256(value.encode()).digest()
+        self.hashes.add(base64.b64encode(sha).decode())
+
+    def handle_starttag(self, tag, attrs):
+        self.script = tag == 'script'
+        for key, value in attrs:
+            if key.startswith('on') and value:
+                self.record(value)
+            if key in ('src', 'href', 'poster', 'action', 'srcset') and value and re.search(
+                    r'(?i)(?:file:|(?:^|//)(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?=[:/?#]|$)|^/Users/)', value.strip()):
+                raise ValueError('Remove Studio-only HTML references before publishing')
+
+    def handle_endtag(self, tag):
+        if tag == 'script':
+            self.script = False
+
+    def handle_data(self, data):
+        if self.script:
+            self.record(data)
+
+
+def stage(files, directory):
+    root = Path(os.path.abspath(files[0])).parent
+    manifest = {}
+    for source in files:
+        path = Path(os.path.abspath(source))
+        relative = path.relative_to(root)
+        name = relative.as_posix()
+        ext = path.suffix.lower()[1:]
+        if (not relative.parts or any(part.startswith('.') for part in relative.parts)
+                or re.search(r'[\x00-\x1f\x7f\\]', name) or name in manifest
+                or (ext not in TYPES and ext not in DOWNLOADS)):
+            raise ValueError('Expected distinct, supported, visible output files beneath the first file’s folder')
+        if any(p.is_symlink() for p in (path, *relative_parents(path, root))):
+            raise ValueError('Symlink in review bundle')
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as src:
+            info = os.fstat(src.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not info.st_size:
+                raise ValueError('Only non-empty regular files without hard links can be published')
+            temp = directory / 'incoming'
+            with temp.open('xb') as dest:
+                shutil.copyfileobj(src, dest)
+        with temp.open('rb') as f:
+            sha = hashlib.file_digest(f, 'sha256').hexdigest()
+        scripts = Scripts()
+        if ext in ('html', 'htm'):
+            scripts.feed(temp.read_text(encoding='utf-8'))
+            scripts.close()
+            if len(scripts.hashes) > 160:
+                raise ValueError('Consolidate inline scripts or handlers into a local script')
+        temp.replace(directory / sha)
+        manifest[name] = dict(sha=sha, type=TYPES.get(ext, 'application/octet-stream'),
+                              download=ext in DOWNLOADS, scripts=sorted(scripts.hashes))
+    (directory / 'manifest.json').write_text(json.dumps(manifest))
+    return manifest
+
+
+def relative_parents(path, root):
+    for parent in path.parents:
+        yield parent
+        if parent == root:
+            return
+
+
+def check(host, path, expected=None):
+    conn = http.client.HTTPSConnection(host, timeout=20)
+    try:
+        conn.request('GET', path)
+        res = conn.getresponse()
+        if (res.status != (200 if expected else 404)
+                or res.getheader('Referrer-Policy') != 'no-referrer'
+                or res.getheader('X-Content-Type-Options') != 'nosniff'
+                or "frame-ancestors 'none'" not in res.getheader('Content-Security-Policy', '')
+                or 'no-store' not in res.getheader('Cache-Control', '')):
+            raise ValueError(f'Private HTTPS verification failed (HTTP {res.status})')
+        if expected:
+            digest = hashlib.sha256()
+            while block := res.read(1024 * 1024):
+                digest.update(block)
+            if digest.hexdigest() != expected['sha'] or res.getheader('Content-Type') != expected['type']:
+                raise ValueError('HTTPS content did not match the staged file')
+    finally:
+        conn.close()
+
+
+def publish(files):
+    host, _ = identity()
+    route(host)
+    check(host, '/')
+    token = secrets.token_hex(24)
+    target = ROOT / token
+    with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+        draft = Path(tmp)
+        manifest = stage(files, draft)
+        draft.rename(target)
+    try:
+        for name, entry in manifest.items():
+            check(host, '/' + token + '/' + quote(name), entry)
+        route(host)
+    except BaseException:
+        shutil.rmtree(target)
+        raise
+    return 'https://' + host + '/' + token + '/' + quote(next(iter(manifest)))
+
+
+def revoke(url):
+    host, _ = identity()
+    parts = urlsplit(url)
+    match = re.fullmatch(r'/([a-f0-9]{48})/[^?#]+', parts.path)
+    if parts.scheme != 'https' or parts.netloc != host or not match:
+        raise ValueError('Expected a Studio review URL')
+    target = ROOT / match[1]
+    if not (target / 'manifest.json').is_file():
+        raise ValueError('Unknown review')
+    shutil.rmtree(target)
+    route(host)
+    check(host, parts.path)
+
+
+def main():
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument('--revoke', metavar='URL', help='remove the entire review and verify 404')
+    parser.add_argument('files', nargs='*', help='entry file followed by each required asset')
+    args = parser.parse_args()
+    if bool(args.revoke) == bool(args.files):
+        parser.error('supply files or --revoke URL')
+    try:
+        if args.revoke:
+            revoke(args.revoke)
+            print('Removed and verified offline.')
+        else:
+            print(publish(args.files))
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError, http.client.HTTPException) as exc:
+        parser.exit(1, f'studio-review: {exc}\n')
+
+
+if __name__ == '__main__':
+    main()

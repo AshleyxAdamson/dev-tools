@@ -74,7 +74,7 @@ prose/brief) vs structure-first (mirror the document outline) vs concern-first
 
 ## 3. After the run
 
-1. `open` the mockup files so the user compares the real thing side by side.
+1. Publish each self-contained mockup with `~/dev-tools/bin/studio-review FILE`. Test the private links and interactions at phone width, then give the user a labeled link for each direction. Follow the review section of `~/dev-tools/TOOLS.md`.
 2. Relay the recommendation (base + grafts) and the honest tradeoffs.
 3. Let the user choose. Then build the winner **contract-first**: freeze the data
    shape the experience needs, make the backend deliver it, then the UI consumes it
