@@ -55,6 +55,24 @@ class ReviewTests(unittest.TestCase):
             review.stage([self.side, self.entry], self.root)
         with self.assertRaises(ValueError):
             review.stage([self.folder], self.root)
+        with self.assertRaises(ValueError):
+            review.stage([folder / '..' / self.other.name], self.root)
+
+    def test_replaced_asset_directory_cannot_redirect_copy(self):
+        private = self.folder / 'unrelated'
+        private.mkdir()
+        (private / self.side.name).write_text('not for publication')
+        original_open = os.open
+
+        def swap_at_open(path, *args, **kwargs):
+            if Path(path).name == self.side.name:
+                self.side.parent.rename(self.folder / 'old')
+                self.side.parent.symlink_to(private)
+            return original_open(path, *args, **kwargs)
+
+        with patch.object(os, 'open', side_effect=swap_at_open), self.assertRaisesRegex(ValueError, 'Symlink'):
+            review.stage([self.entry, self.side], self.root)
+        self.assertEqual([f.read_bytes() for f in self.root.iterdir()], [self.entry.read_bytes()])
 
     def test_local_references(self):
         for url in ('http://127.0.0.1:8000', 'http://localhost/page', 'file:///Users/local', '/Users/me/a'):

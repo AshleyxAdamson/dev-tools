@@ -1,6 +1,7 @@
 """Publish explicit, immutable copies for review via the Studio's private HTTPS route."""
 import argparse
 import base64
+import errno
 import hashlib
 import http.client
 import json
@@ -89,7 +90,23 @@ class Scripts(HTMLParser):
 
 
 def stage(files, directory):
+    if any('..' in Path(source).parts for source in files):
+        raise ValueError('Use direct file paths without parent traversal')
     root = Path(os.path.abspath(files[0])).parent
+    # Pin the bundle even if a build replaces it while we are copying assets.
+    try:
+        fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            return copy_bundle(files, directory, root, fd)
+        finally:
+            os.close(fd)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ValueError('Symlink in review bundle') from exc
+        raise
+
+
+def copy_bundle(files, directory, root, fd):
     manifest = {}
     for source in files:
         path = Path(os.path.abspath(source))
@@ -100,9 +117,9 @@ def stage(files, directory):
                 or re.search(r'[\x00-\x1f\x7f\\]', name) or name in manifest
                 or (ext not in TYPES and ext not in DOWNLOADS)):
             raise ValueError('Expected distinct, supported, visible output files beneath the first file’s folder')
-        if any(p.is_symlink() for p in (path, *relative_parents(path, root))):
-            raise ValueError('Symlink in review bundle')
-        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as src:
+        # macOS checks every component at open time, including nested folders.
+        flags = os.O_RDONLY | os.O_NOFOLLOW_ANY | os.O_NONBLOCK
+        with os.fdopen(os.open(name, flags, dir_fd=fd), 'rb') as src:
             info = os.fstat(src.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not info.st_size:
                 raise ValueError('Only non-empty regular files without hard links can be published')
@@ -122,13 +139,6 @@ def stage(files, directory):
                               download=ext in DOWNLOADS, scripts=sorted(scripts.hashes))
     (directory / 'manifest.json').write_text(json.dumps(manifest))
     return manifest
-
-
-def relative_parents(path, root):
-    for parent in path.parents:
-        yield parent
-        if parent == root:
-            return
 
 
 def check(host, path, expected=None):
