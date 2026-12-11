@@ -1,6 +1,6 @@
 ---
 name: generate
-description: Generate images and video through pay-as-you-go aggregators (kie.ai, fal.ai, wavespeed) with hard budget caps and local prompt logging - a subscription-free Higgsfield alternative. Use when the user wants images, ads, product shots, video, or visual assets, says "/generate", or asks to make media without a monthly subscription. Routes "90s anime" and anime photo illustration requests to the dedicated skill.
+description: Route Ideogram 4.6 image requests to local Dev weights. Generate hosted images and video through pay-as-you-go aggregators (kie.ai, fal.ai, wavespeed) with hard budget caps and local prompt logging. Use when the user wants images, ads, product shots, video, or visual assets, says "/generate", or asks to make media without a monthly subscription. Routes "90s anime" and anime photo illustration requests to the dedicated skill.
 ---
 
 # generate
@@ -9,11 +9,13 @@ description: Generate images and video through pay-as-you-go aggregators (kie.ai
 
 When the user says `90s anime`, requests a photo-to-anime edit, or follows up on an established 90s anime illustration, apply [1990s Anime Photo Illustration](../1990s-anime-photo-illustration/SKILL.md) before preparing the edit.
 
-For local Ideogram 4.6 Dev text-to-image on the Studio, call `image-edit.generate_image` with `model: "ideogram-4.6"`. If ComfyUI or the weights are unavailable, report the local blocker and ask before using a paid provider.
+For Ideogram 4.6 text-to-image on the Studio, call `image-edit.generate_image` with `model: "ideogram-4.6"` unless the user requests a hosted provider. If ComfyUI or the weights are unavailable, report the local blocker before considering a hosted provider.
+
+## Hosted generation
 
 For new hosted illustrations, pass each source photo as `--ref` in its own edit with `--n 1` by default. For corrections, pass the existing illustration selected by the skill as the edit target. Hosted local file references require `--provider fal`. Apply the budget checks below and keep the same `--out` directory across calls so they share the spend ledger.
 
-## Cardinal rules
+### Cardinal rules
 
 1. **Cost before pixels.** `--dry-run` first, confirm the spend, then run with
    `--budget` (session cap) and `--max-cost` (per-call cap). The script refuses
@@ -22,7 +24,7 @@ For new hosted illustrations, pass each source photo as `--ref` in its own edit 
    in `prompts.jsonl`. Provider URLs expire (kie's in ~24h).
 3. **Cheapest that works.** `auto` routes kie -> fal -> wavespeed, first key set.
 
-## Steps
+### Steps
 
 1. **Scope:** media type, variations, aspect, reference images, budget.
 2. **Pick a model** by logical name. `REGISTRY` at the top of
@@ -31,7 +33,7 @@ For new hosted illustrations, pass each source photo as `--ref` in its own edit 
    cheapest way to catch a bad field. Show the user, get a go-ahead.
 4. **Generate.** One prompt across models pins a style; `--n` varies one model.
 
-## Run
+### Run
 
 ```bash
 python3 ~/.claude/skills/generate/scripts/generate.py \
