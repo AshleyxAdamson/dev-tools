@@ -17,14 +17,14 @@ const base = {
   'X-DNS-Prefetch-Control': 'off',
 }
 
-function policy(id, file) {
+function policy(id, file, origin) {
   // Top-level audio/video opens in the browser's own player, which reloads
   // the same URL using a range request under this response's policy.
   if (/^(audio|video)\//.test(file.type)) return lock + "; media-src 'self'"
   if (file.type.startsWith('image/')) return lock + "; img-src 'self' data:"
   if (!file.type.startsWith('text/html')) return lock
   // An opaque origin isolates each review from storage and other reviews.
-  const assets = 'https://' + host + '/' + id + '/'
+  const assets = origin + id + '/'
   const scripts = file.scripts.map(hash => "'sha256-" + hash + "'").join(' ')
   return [lock, 'sandbox allow-scripts allow-downloads',
     "script-src " + assets + " 'unsafe-hashes' " + scripts,
@@ -37,31 +37,112 @@ function reject(res, status = 404) {
   res.end()
 }
 
-// One Studio account. Bound total work and unauthenticated request volume.
+const webHost = host.replace(/:8446$/, ':10000')
+const cookieName = '__Secure-studioReview'
+const lifetime = 90 * 24 * 3600
+const now = () => Math.floor(Date.now() / 1000)
+const mac = (verifier, value) => crypto.createHmac('sha256', verifier).update('browser-v1:' + value).digest('hex')
+const equal = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b))
+
+function remembered(h, verifier) {
+  const pair = (h.cookie || '').split(/;\s*/).find(c => c.startsWith(cookieName + '='))
+  const value = pair?.slice(cookieName.length + 1)
+  const match = /^(\d{10}\.[a-f0-9]{32})\.([a-f0-9]{64})$/.exec(value || '')
+  return match && Number(match[1].slice(0, 10)) > now() && equal(match[2], mac(verifier, match[1]))
+}
+
+function promptCode(res, failed = false) {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Unlock your Studio review</title>
+<link rel="icon" href="data:,"><style>
+:root{color-scheme:light dark;--bg:#f5f7f4;--ink:#173832;--sub:#516861;--line:#9aacaa;--btn:#12654f;--btntext:#fff;--field:white;--alert:#ab3427}
+@media(prefers-color-scheme:dark){:root{--bg:#101e1c;--ink:#ecf6ef;--sub:#b5cbc4;--line:#526e67;--btn:#86dfbb;--btntext:#122b25;--field:#192e28;--alert:#ffb2a8}}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--bg);font:17px/1.48 -apple-system,BlinkMacSystemFont,sans-serif}
+main{width:min(100% - 44px,390px);margin:clamp(36px,14vh,150px) auto}
+header{display:flex;gap:9px;align-items:center;font-size:16px;font-weight:600}
+h1{font-size:clamp(30px,8vw,38px);letter-spacing:-.05em;line-height:1.1;margin:34px 0 12px}
+p{margin:0 0 24px;color:var(--sub)}label{font-size:15px;font-weight:600}
+input,button{display:block;width:100%;border-radius:12px;padding:14px 16px;font:inherit}
+input{background:var(--field);border:1px solid var(--line);margin:6px 0 14px;letter-spacing:.06em}
+button{font-weight:600;color:var(--btntext);background:var(--btn);border:0;cursor:pointer}small{display:block;color:var(--sub);margin:16px 0;font-size:14px}
+[role=alert]{color:var(--alert);margin:0 0 14px;font-size:15px}
+</style></head><body><main><header><svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="9" width="16" height="12" rx="3"/><path d="M5 9V6a5 5 0 0 1 10 0V9M10 14v2"/></svg>Studio reviews</header>
+<h1>Unlock your review</h1><p>Enter the private code from your chat. This browser will remember it for 90 days.</p>
+<form method="post"><label for="code">Private code</label><input type="password" name="code" id="code" autocomplete="current-password" autocapitalize="off" spellcheck="false" required maxlength="64">
+${failed ? '<p role="alert">That code didn’t match. Check it and try again.</p>' : ''}
+<button>Open review</button></form><small>Use a browser you trust. No app or VPN required.</small></main></body></html>`
+  const csp = lock.replace("form-action 'none'", "form-action 'self'") + "; style-src 'unsafe-inline'; img-src data:"
+  res.writeHead(401, { ...base, 'Content-Security-Policy': csp, 'Content-Type': 'text/html; charset=utf-8' })
+  res.end(html)
+}
+
+const failures = new Map()
 let remaining = 600
 setInterval(() => { remaining = 600 }, 10000).unref()
+setInterval(() => failures.clear(), 60000).unref()
+
+async function login(req, res, config, location) {
+  const h = req.headers
+  // no-referrer causes browser form POSTs to carry Origin: null. Only
+  // accept that case with the browser's same-origin Fetch Metadata signal.
+  const sameOrigin = h.origin === 'https://' + webHost ||
+    (h.origin === 'null' && h['sec-fetch-site'] === 'same-origin')
+  if (!sameOrigin || h['content-type'] !== 'application/x-www-form-urlencoded' ||
+      h['transfer-encoding'] || !h['content-length'] || Number(h['content-length']) > 256)
+    return reject(res, 403)
+  const client = (h['x-forwarded-for'] || 'local').split(',').pop().trim().slice(0, 64)
+  if ((failures.get(client) || 0) >= 8) return reject(res, 429)
+  let body = ''
+  for await (const chunk of req) {
+    body += chunk
+    if (body.length > 256) return reject(res, 413)
+  }
+  const code = new URLSearchParams(body).get('code')?.replace(/[\s-]/g, '').toUpperCase() || ''
+  if (!equal(digest(code), config.verifier)) {
+    failures.set(client, (failures.get(client) || 0) + 1)
+    return promptCode(res, true)
+  }
+  const value = (now() + lifetime) + '.' + crypto.randomBytes(16).toString('hex')
+  const cookie = cookieName + '=' + value + '.' + mac(config.verifier, value) +
+    '; Path=' + config.prefix + '; Max-Age=' + lifetime + '; Secure; HttpOnly; SameSite=None'
+  res.writeHead(303, { ...base, 'Set-Cookie': cookie, 'Location': location, 'Content-Length': '0' })
+  res.end()
+}
+
 async function serve(req, res) {
   if (--remaining < 0) return reject(res, 429)
   const h = req.headers
-  if (h.host !== host || !h['tailscale-user-login'] ||
-      digest(h['tailscale-user-login']) !== owner) return reject(res)
-  if (!['GET', 'HEAD'].includes(req.method) || h['transfer-encoding'] ||
-      (h['content-length'] && h['content-length'] !== '0')) return reject(res, 405)
+  const web = h.host === webHost
+  if (!web && (h.host !== host || !h['tailscale-user-login'] ||
+      digest(h['tailscale-user-login']) !== owner)) return reject(res)
+  const submit = web && req.method === 'POST'
+  if (!submit && (!['GET', 'HEAD'].includes(req.method) || h['transfer-encoding'] ||
+      (h['content-length'] && h['content-length'] !== '0'))) return reject(res, 405)
   const match = /^\/([a-f0-9]{48})\/([^?#]+)(?:\?[^#]*)?$/.exec(req.url)
   if (!match || req.url.length > 4096) return reject(res)
   const [, id, path] = match
-  const manifest = JSON.parse(await readFile(data + '/' + id + '/manifest.json', 'utf8'))
+  const dir = data + (web ? '/browser/' : '/') + id
+  const manifest = JSON.parse(await readFile(dir + '/manifest.json', 'utf8'))
   // User-supplied filenames are lookup keys only. Only the generated id and
   // content digest go into filesystem paths. No fallback to the source tree.
   const name = decodeURIComponent(path)
   if (!Object.hasOwn(manifest, name)) return reject(res)
+  let origin = 'https://' + host + '/'
+  if (web) {
+    const config = JSON.parse(await readFile(data + '/.browser.json', 'utf8'))
+    if (!/^\/reviews-[a-f0-9]{48}\/$/.test(config.prefix) || !/^[a-f0-9]{64}$/.test(config.verifier))
+      return reject(res)
+    if (submit) return login(req, res, config, config.prefix + id + '/' + path)
+    if (!remembered(h, config.verifier)) return promptCode(res)
+    origin = 'https://' + webHost + config.prefix
+  }
   const file = manifest[name]
   if (!/^[a-f0-9]{64}$/.test(file.sha)) return reject(res)
-  const fd = await open(data + '/' + id + '/' + file.sha, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW)
+  const fd = await open(dir + '/' + file.sha, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW)
   let streaming = false
   try {
     const { size } = await fd.stat()
-    const headers = { ...base, 'Content-Type': file.type, 'Content-Security-Policy': policy(id, file),
+    const headers = { ...base, 'Content-Type': file.type, 'Content-Security-Policy': policy(id, file, origin),
       'Content-Disposition': (file.download ? 'attachment' : 'inline') +
         "; filename*=UTF-8''" + encodeURIComponent(name.split('/').pop()).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16)),
       'Accept-Ranges': 'bytes', 'Content-Length': size }

@@ -9,7 +9,8 @@ import subprocess
 import tempfile
 import time
 
-from review import ROOT, PORT, BACKEND, TAILSCALE, identity, route, check
+from review import ROOT, PORT, BACKEND, TAILSCALE, identity, route, check, tailscale
+from browser import ACCESS, WEB_PORT, Browser, configure, load_access, web_route
 
 HERE = Path(__file__).resolve().parent
 LABEL = 'com.ashley.studio-review'
@@ -38,6 +39,9 @@ def probe(node):
 def install(apply):
     host, owner = identity()
     configured = route(host, allow_missing=True)
+    web = host.split(':')[0] + ':' + WEB_PORT
+    prefix = load_access()['prefix'] if ACCESS.exists() else None
+    mapped = web_route(tailscale('serve', 'status'), web, prefix, BACKEND, allow_missing=True)
     node = str(Path(shutil.which('node')).resolve(strict=True))
     args = sandbox(node) + [str(HERE / 'server.cjs'), str(ROOT), host, owner]
     plist = plistlib.dumps(dict(Label=LABEL, ProgramArguments=args, RunAtLoad=True,
@@ -51,7 +55,7 @@ def install(apply):
         with socket.socket() as s:
             s.bind(('127.0.0.1', 17847))
     if not apply:
-        print(f'Would verify the sandbox, start {JOB} and verify private HTTPS on {host}')
+        print(f'Would verify the sandbox, start {JOB} and check code-gated HTTPS on {web}')
         return
     os.umask(0o077)
     ROOT.mkdir(parents=True, exist_ok=True)
@@ -60,6 +64,8 @@ def install(apply):
     LOG.parent.mkdir(parents=True, exist_ok=True)
     LOG.touch(mode=0o600, exist_ok=True)
     probe(node)
+    (ROOT / 'browser').mkdir(exist_ok=True)
+    settings = configure(ROOT)
     if not PLIST.exists():
         PLIST.parent.mkdir(parents=True, exist_ok=True)
         with PLIST.open('xb') as out:
@@ -80,7 +86,18 @@ def install(apply):
         subprocess.run([TAILSCALE, 'serve', '--bg', '--https=' + PORT, BACKEND], check=True, timeout=20)
     route(host)
     check(host, '/')
-    print('Private HTTPS verified. Publish a fixture to test account access.')
+    prefix = settings['prefix']
+    if not mapped and not web_route(tailscale('serve', 'status'), web, prefix, BACKEND, allow_missing=True):
+        result = subprocess.run([TAILSCALE, 'funnel', '--bg', '--https=' + WEB_PORT,
+                                 '--set-path=' + prefix, BACKEND], capture_output=True, timeout=20)
+        if result.returncode:
+            raise RuntimeError('Could not add the scoped browser route')
+    web_route(tailscale('serve', 'status'), web, prefix, BACKEND)
+    client = Browser(web, settings)
+    if client.request('/')[0] != 404:
+        raise RuntimeError('Expected the shared relay root to deny access')
+    client.check(prefix)
+    print('Browser route and legacy access verified. Run the live sign-in tests.')
 
 
 if __name__ == '__main__':

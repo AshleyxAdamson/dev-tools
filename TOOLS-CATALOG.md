@@ -54,8 +54,8 @@ For agents. Every tool found on this Mac, by where it lives. `~/dev-tools/TOOLS.
 | `himalaya` | Email and the sole sending route | On the Studio, `P/36 Mobile-Home-Parks/bin/mail` loads the `park` account for Ashley Gmail, including for non-park mail. Bare `himalaya` has no default config. Follow “Mail and files” in `TOOLS.md` to verify the address. |
 | `ffmpeg`, `pdftotext` and `pdftoppm` (poppler), `jq`, `rg`, `fd`, `bat`, `tree`, `wget`, `shellcheck` | Media, PDF, search and shell helpers | Ready |
 | `gh` | GitHub | Signed in |
-| `~/dev-tools/bin/studio-review` | Host a private Studio review, verified over HTTPS | `~/dev-tools/bin/studio-review FILE [ASSET ...]` or `--revoke URL`. See `~/dev-tools/studio-review/README.md`. |
-| `tailscale` | Private Serve and public Funnel | Use `studio-review` for owner files. Only use Funnel with explicit public authorization and `secure-public-url`. |
+| `~/dev-tools/bin/studio-review` | Host a private Studio review with a remembered browser code, verified through the external HTTPS relay | `~/dev-tools/bin/studio-review FILE [ASSET ...]` or `--revoke URL`. See `~/dev-tools/studio-review/README.md`. |
+| `tailscale` | Private Serve and public Funnel | Use `studio-review` for owner files. Its authenticated route uses Funnel on the Studio only. Link-only sharing requires explicit authorization and `secure-public-url`. |
 | `macmon` | Apple Silicon CPU and GPU monitor | Ready |
 | `uv`, `bun`, `pnpm`, `fnm`, `rustup`, `tmux`, `direnv`, `geckodriver` | Runtimes and helpers | Ready |
 

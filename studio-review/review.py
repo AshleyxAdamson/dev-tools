@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 from html.parser import HTMLParser
 from urllib.parse import quote, urlsplit
+from browser import Browser, WEB_PORT, configure, load_access, web_route
 
 ROOT = Path.home() / 'factory/data/studio-review'
 BACKEND = 'http://127.0.0.1:17847'
@@ -162,50 +163,78 @@ def check(host, path, expected=None):
         conn.close()
 
 
-def publish(files):
+def browser_route():
     host, _ = identity()
-    route(host)
-    check(host, '/')
+    web = host.split(':')[0] + ':' + WEB_PORT
+    settings = load_access()
+    web_route(tailscale('serve', 'status'), web, settings['prefix'], BACKEND)
+    return Browser(web, settings)
+
+
+def publish(files):
+    client = browser_route()
+    client.check(client.prefix)
     token = secrets.token_hex(24)
-    target = ROOT / token
+    base = client.prefix + token + '/'
+    # The web service cannot look up pre-existing tailnet-only snapshots.
+    target = ROOT / 'browser' / token
     with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
         draft = Path(tmp)
         manifest = stage(files, draft)
         draft.rename(target)
+    entry = base + quote(next(iter(manifest)))
     try:
-        for name, entry in manifest.items():
-            check(host, '/' + token + '/' + quote(name), entry)
-        route(host)
+        client.login(entry)
+        for name, item in manifest.items():
+            client.check(base + quote(name), item)
+        web_route(tailscale('serve', 'status'), client.host, client.prefix, BACKEND)
     except BaseException:
         shutil.rmtree(target)
         raise
-    return 'https://' + host + '/' + token + '/' + quote(next(iter(manifest)))
+    return 'https://' + client.host + entry
 
 
 def revoke(url):
     host, _ = identity()
     parts = urlsplit(url)
-    match = re.fullmatch(r'/([a-f0-9]{48})/[^?#]+', parts.path)
-    if parts.scheme != 'https' or parts.netloc != host or not match:
+    if parts.scheme != 'https':
         raise ValueError('Expected a Studio review URL')
-    target = ROOT / match[1]
+    if parts.netloc == host:
+        prefix, folder = '/', ROOT
+    elif parts.netloc == host.split(':')[0] + ':' + WEB_PORT:
+        prefix, folder = load_access()['prefix'], ROOT / 'browser'
+    else:
+        raise ValueError('Expected a Studio review URL')
+    match = re.fullmatch(re.escape(prefix) + r'([a-f0-9]{48})/[^?#]+', parts.path)
+    if not match:
+        raise ValueError('Expected a Studio review URL')
+    target = folder / match[1]
     if not (target / 'manifest.json').is_file():
         raise ValueError('Unknown review')
     shutil.rmtree(target)
-    route(host)
-    check(host, parts.path)
+    if parts.netloc == host:
+        route(host)
+        check(host, parts.path)
+    else:
+        browser_route().check(parts.path)
 
 
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument('--code', action='store_true', help='show the private code to the owner')
+    parser.add_argument('--rotate-code', action='store_true', help='replace the code and sign out all browsers')
     parser.add_argument('--revoke', metavar='URL', help='remove the entire review and verify 404')
     parser.add_argument('files', nargs='*', help='entry file followed by each required asset')
     args = parser.parse_args()
-    if bool(args.revoke) == bool(args.files):
-        parser.error('supply files or --revoke URL')
+    if sum(map(bool, (args.revoke, args.files, args.code, args.rotate_code))) != 1:
+        parser.error('supply files or exactly one management action')
     try:
-        if args.revoke:
+        if args.code or args.rotate_code:
+            settings = configure(ROOT, rotate=True) if args.rotate_code else load_access()
+            code = settings['code']
+            print('-'.join(code[i:i+4] for i in range(0, len(code), 4)))
+        elif args.revoke:
             revoke(args.revoke)
             print('Removed and verified offline.')
         else:

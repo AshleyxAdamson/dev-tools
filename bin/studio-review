@@ -1,2 +1,2 @@
 #!/bin/sh
-exec /opt/homebrew/bin/python3 -I "$HOME/dev-tools/studio-review/review.py" "$@"
+exec /opt/homebrew/bin/python3 -IB -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); import review; review.main()' "$HOME/dev-tools/studio-review" "$@"

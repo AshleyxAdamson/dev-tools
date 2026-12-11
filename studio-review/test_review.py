@@ -1,5 +1,5 @@
 """Unit tests use a temporary data store. STUDIO_LIVE=1 also tests the installed service."""
-import http.client
+import hashlib
 import os
 from pathlib import Path
 import tempfile
@@ -8,6 +8,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 import review
+import browser
 
 
 class ReviewTests(unittest.TestCase):
@@ -93,45 +94,92 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 review.route(host, allow_missing=True)
 
+    def test_browser_route_is_scoped(self):
+        host = 'example.ts.net:' + browser.WEB_PORT
+        prefix = '/reviews-' + 'a' * 48 + '/'
+        handlers = {'/unrelated/': {'Proxy': 'http://127.0.0.1:1234'}}
+        cfg = dict(TCP={browser.WEB_PORT: {'HTTPS': True}}, Web={host: {'Handlers': handlers}},
+                   AllowFunnel={host: True})
+        self.assertFalse(browser.web_route(cfg, host, prefix, review.BACKEND, allow_missing=True))
+        handlers[prefix] = {'Proxy': review.BACKEND}
+        self.assertTrue(browser.web_route(cfg, host, prefix, review.BACKEND))
+        cfg['AllowFunnel'][host] = False
+        with self.assertRaises(ValueError):
+            browser.web_route(cfg, host, prefix, review.BACKEND, allow_missing=True)
+        cfg['AllowFunnel'][host] = True
+        handlers['/'] = {'Proxy': review.BACKEND}
+        with self.assertRaises(ValueError):
+            browser.web_route(cfg, host, prefix, review.BACKEND, allow_missing=True)
+
+    def test_code_separation_and_rotation(self):
+        access = self.folder / 'credentials'
+        with patch.object(browser, 'ACCESS', access):
+            settings = browser.configure(self.root)
+            self.assertFalse(access.stat().st_mode & 0o077)
+            self.assertEqual(browser.configure(self.root), settings)
+            data = (self.root / '.browser.json').read_text()
+            self.assertNotIn(settings['code'], data)
+            rotated = browser.configure(self.root, rotate=True)
+            self.assertNotEqual(settings['code'], rotated['code'])
+            self.assertNotEqual((self.root / '.browser.json').read_text(), data)
+            self.assertEqual(settings['prefix'], rotated['prefix'])
+
+    def test_public_resolution(self):
+        with patch.object(browser.subprocess, 'run') as run:
+            run.return_value.stdout = '100.65.12.13\n127.0.0.1\n10.0.0.1\n'
+            with self.assertRaises(ValueError):
+                browser.public_addresses('invalid.example')
+
     def test_no_failed_publication(self):
-        with (patch.object(review, 'ROOT', self.root), patch.object(review, 'identity', return_value=('host', 'user')),
-              patch.object(review, 'route'), patch.object(review, 'check', side_effect=[None, ValueError('bad')])):
+        (self.root / 'browser').mkdir()
+        with (patch.object(review, 'ROOT', self.root), patch.object(review, 'browser_route') as route):
+            route.return_value.prefix = '/testing/'
+            route.return_value.check.side_effect = [None, ValueError('bad')]
             with self.assertRaisesRegex(ValueError, 'bad'):
                 review.publish([self.entry])
-            self.assertEqual(list(self.root.iterdir()), [])
+            self.assertEqual(list((self.root / 'browser').iterdir()), [])
 
     @unittest.skipUnless(os.getenv('STUDIO_LIVE') == '1', 'installed Studio check')
     def test_https_and_denials(self):
         url = review.publish([self.entry, self.side])
         p = urlsplit(url)
         prefix = p.path.rsplit('/', 1)[0] + '/'
+        client = review.browser_route()
 
-        def request(path, expected, method='GET', body=None, headers=None, local=False):
-            conn = (http.client.HTTPConnection('127.0.0.1', 17847, timeout=5) if local
-                    else http.client.HTTPSConnection(p.netloc, timeout=5))
-            try:
-                conn.request(method, path, body=body, headers={'Host': p.netloc, **(headers or {})})
-                r = conn.getresponse()
-                self.assertEqual(r.status, expected)
-                self.assertEqual(r.getheader('X-Frame-Options'), 'DENY')
-                self.assertIn("default-src 'none'", r.getheader('Content-Security-Policy'))
-                return r.read()
-            finally:
-                conn.close()
+        def request(path, expected, method='GET', body=None, headers=None):
+            h = {'Cookie': client.cookie} if client.cookie else {}
+            status, response, digest = client.request(path, method, body, {**h, **(headers or {})})
+            self.assertEqual(status, expected)
+            self.assertEqual(response.get('X-Frame-Options'), 'DENY')
+            self.assertIn("default-src 'none'", response.get('Content-Security-Policy', ''))
+            return digest
 
         try:
-            for path in ['/', prefix, prefix + 'private.txt', prefix + 'manifest.json',
+            request(p.path, 401)
+            request(p.path, 401, headers={'Tailscale-User-Login': 'fake'})
+            request(prefix + 'a%20b/theme.css', 401)
+            request(p.path, 401, headers={'Cookie': browser.COOKIE + '=fake', 'Range': 'bytes=0-2'})
+            form = {'Content-Type': 'application/x-www-form-urlencoded', 'Origin': 'https://' + client.host}
+            request(p.path, 403, 'POST', 'code=invalid', {**form, 'Origin': 'null'})
+            request(p.path, 403, 'POST', 'code=invalid', {**form, 'Origin': 'https://bad.invalid'})
+            request(p.path, 401, 'POST', 'code=invalid', {**form, 'Origin': 'null', 'Sec-Fetch-Site': 'same-origin'})
+            request(p.path, 403, 'POST', 'x' * 257, form)
+            client.login(p.path)
+            cookie = client.cookie
+            client.cookie = cookie[:-1] + ('a' if cookie[-1] != 'a' else 'b')
+            request(p.path, 401)
+            client.cookie = cookie
+            for path in [client.prefix, prefix, prefix + 'private.txt', prefix + 'manifest.json',
                          prefix + '%2e%2e%2fprivate.txt', prefix + '%2fetc%2fpasswd', prefix + '%00']:
                 request(path, 404)
-            request(p.path, 404, local=True)
-            request(p.path, 404, headers={'Tailscale-User-Login': 'wrong'}, local=True)
-            request(p.path, 405, method='POST', body='x')
+            request(p.path, 405, method='PUT', body='x')
             request(p.path, 405, body='x')
             request(p.path, 416, headers={'Range': 'bytes=99999-'})
-            self.assertEqual(request(p.path, 206, headers={'Range': 'bytes=0-2'}), b'<sc')
-            self.assertEqual(request(p.path, 200, method='HEAD'), b'')
-            self.assertEqual(request(p.path, 200, headers={'Tailscale-User-Login': 'fake'}), self.entry.read_bytes())
-            self.assertEqual(request(prefix + 'a%20b/theme.css', 200), self.side.read_bytes())
+            sha = lambda b: hashlib.sha256(b).hexdigest()
+            self.assertEqual(request(p.path, 206, headers={'Range': 'bytes=0-2'}), sha(b'<sc'))
+            self.assertEqual(request(p.path, 200, method='HEAD'), sha(b''))
+            self.assertEqual(request(p.path, 200), sha(self.entry.read_bytes()))
+            self.assertEqual(request(prefix + 'a%20b/theme.css', 200), sha(self.side.read_bytes()))
         finally:
             review.revoke(url)
         request(prefix + 'a%20b/theme.css', 404)
