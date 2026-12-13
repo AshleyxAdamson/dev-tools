@@ -27,16 +27,16 @@ function studioSession(req, res, headers, config, id, legacy = null) {
   // One-time upgrade for pre-existing app logins, never extending their lifetime.
   const until = legacy && expiry(legacy.name, legacy.scope)
   if (until > now) {
-    if (entry) {
-      const value = until + '.' + crypto.randomBytes(16).toString('hex')
-      const suffix = '; Max-Age=' + (until - now) + '; Secure; HttpOnly'
-      res.setHeader('Set-Cookie', [
-        '__Secure-studioReview=' + value + '.' + sign('browser-v1', value) + '; Path=' + prefix + suffix + '; SameSite=None',
-        '__Secure-studioApp=' + value + '.' + sign(scope, value) + suffix + '; SameSite=Lax',
-        legacy.name + '=; Max-Age=0; Secure; HttpOnly; SameSite=None',
-      ])
-    }
-    return true
+    if (!entry) return true
+    // Only the broker knows the public app path and sees the current review
+    // cookie. Let it preserve a later sign-in and scope both cookies explicitly.
+    const target = prefix + 'session/' + id
+    const value = until + '.' + (now + 60) + '.' + crypto.randomBytes(16).toString('hex')
+    const ticket = value + '.' + sign('upgrade-v1:' + id, value)
+    return finish(303, { Location: target, 'Set-Cookie': [
+      '__Secure-studioUpgrade=' + ticket + '; Path=' + target + '; Max-Age=60; Secure; HttpOnly; SameSite=Lax',
+      legacy.name + '=; Max-Age=0; Secure; HttpOnly; SameSite=None',
+    ] })
   }
   if (!entry) return finish(401)
   if (req.url === '/?studio=1') {

@@ -41,14 +41,16 @@ const webHost = host.replace(/:8446$/, ':10000')
 const cookieName = '__Secure-studioReview'
 const lifetime = 90 * 24 * 3600
 const now = () => Math.floor(Date.now() / 1000)
-const mac = (verifier, value) => crypto.createHmac('sha256', verifier).update('browser-v1:' + value).digest('hex')
+const mac = (verifier, value, scope = 'browser-v1') => crypto.createHmac('sha256', verifier).update(scope + ':' + value).digest('hex')
 const equal = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b))
 
-function remembered(h, verifier) {
-  const pair = (h.cookie || '').split(/;\s*/).find(c => c.startsWith(cookieName + '='))
-  const value = pair?.slice(cookieName.length + 1)
-  const match = /^(\d{10}\.[a-f0-9]{32})\.([a-f0-9]{64})$/.exec(value || '')
-  if (!match || !equal(match[2], mac(verifier, match[1]))) return 0
+function remembered(h, verifier, name = cookieName, scope) {
+  const pair = (h.cookie || '').split(/;\s*/).find(c => c.startsWith(name + '='))
+  const value = pair?.slice(name.length + 1)
+  const match = /^(\d{10}\.(?:(\d{10})\.)?[a-f0-9]{32})\.([a-f0-9]{64})$/.exec(value || '')
+  if (!match || !equal(match[3], mac(verifier, match[1], scope))) return 0
+  // Upgrade tickets also carry their own signed, one-minute deadline.
+  if (scope ? !(Number(match[2]) > now()) : match[2]) return 0
   const expires = Number(match[1].slice(0, 10))
   return expires > now() ? expires : 0
 }
@@ -104,24 +106,29 @@ async function login(req, res, config, location, app) {
     failures.set(client, (failures.get(client) || 0) + 1)
     return promptCode(res, true)
   }
-  const value = (now() + lifetime) + '.' + crypto.randomBytes(16).toString('hex')
-  const cookie = cookieName + '=' + value + '.' + mac(config.verifier, value) +
-    '; Path=' + config.prefix + '; Max-Age=' + lifetime + '; Secure; HttpOnly; SameSite=None'
-  if (app) return openApp(res, config, app, Number(value.slice(0, 10)), cookie)
+  const expires = now() + lifetime
+  const cookie = browserCookie(config, expires)
+  if (app) return openApp(res, config, app, expires, cookie)
   res.writeHead(303, { ...base, 'Set-Cookie': cookie, 'Location': location, 'Content-Length': '0' })
   res.end()
 }
 
+function browserCookie(config, expires) {
+  const value = expires + '.' + crypto.randomBytes(16).toString('hex')
+  return cookieName + '=' + value + '.' + mac(config.verifier, value) +
+    '; Path=' + config.prefix + '; Max-Age=' + (expires - now()) + '; Secure; HttpOnly; SameSite=None'
+}
+
 // The relay also hosts unrelated services. Never issue a host-wide cookie or
 // accept a caller-supplied redirect. Keep the original signed expiration.
-function openApp(res, config, app, expires, loginCookie) {
+function openApp(res, config, app, expires, ...cookies) {
   const seconds = expires - now()
   if (seconds <= 0) return promptCode(res)
   const value = expires + '.' + crypto.randomBytes(16).toString('hex')
   const tag = crypto.createHmac('sha256', config.verifier).update('app-v1:' + app.id + ':' + value).digest('hex')
   const ticket = '__Secure-studioApp=' + value + '.' + tag + '; Path=' + app.path +
     '; Max-Age=' + seconds + '; Secure; HttpOnly; SameSite=Lax'
-  res.writeHead(303, { ...base, 'Set-Cookie': loginCookie ? [loginCookie, ticket] : ticket,
+  res.writeHead(303, { ...base, 'Set-Cookie': [...cookies, ticket],
     'Location': app.path + '?studio=1', 'Content-Length': '0' })
   res.end()
 }
@@ -152,6 +159,13 @@ async function serve(req, res) {
     const app = { path, id: target[1] }
     if (submit) return login(req, res, config, null, app)
     const expires = remembered(h, config.verifier)
+    const upgrade = remembered(h, config.verifier, '__Secure-studioUpgrade', 'upgrade-v1:' + app.id)
+    if (upgrade) {
+      const clear = '__Secure-studioUpgrade=; Path=' + config.prefix + 'session/' + app.id +
+        '; Max-Age=0; Secure; HttpOnly; SameSite=Lax'
+      if (upgrade > expires) return openApp(res, config, app, upgrade, browserCookie(config, upgrade), clear)
+      return openApp(res, config, app, expires, clear)
+    }
     return expires ? openApp(res, config, app, expires) : promptCode(res)
   }
   const match = /^\/([a-f0-9]{48})\/([^?#]+)(?:\?[^#]*)?$/.exec(req.url)

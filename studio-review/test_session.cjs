@@ -29,10 +29,20 @@ test('reject other apps, expired sessions, rotation and malformed cookies',()=>{
     assert.equal(check(bad,'/answers').status,401)
   assert.equal(check(cookie,'/answers',{...config,verifier:'e'.repeat(64)}).status,401)
 })
-test('legacy login upgrades on a visit with unchanged expiry',()=>{
-  const cookies=check(legacy.name+'='+issue(legacy.scope))['Set-Cookie']
-  assert.ok(cookies[0].includes('Path='+config.prefix+';'))
-  assert.ok(cookies[0].startsWith('__Secure-studioReview='+(now+60)+'.'))
-  assert.ok(check(cookies[1].split(';')[0],'/answers').allowed)
-  assert.ok(cookies[2].includes('Max-Age=0'))
+test('legacy login survives for open forms and upgrades only through the broker',()=>{
+  const cookie = legacy.name+'='+issue(legacy.scope)
+  assert.ok(check(cookie,'/answers').allowed)
+  const result = check(cookie)
+  const target = config.prefix+'session/'+id
+  assert.equal(result.status,303)
+  assert.equal(result.headers.Location,target)
+  const cookies=result.headers['Set-Cookie']
+  assert.equal(cookies.length,2)
+  assert.ok(cookies[0].includes('Path='+target+'; Max-Age=60; Secure; HttpOnly'))
+  assert.ok(cookies[0].startsWith('__Secure-studioUpgrade='+(now+60)+'.'))
+  const [until,deadline,nonce,tag]=cookies[0].split(';')[0].split('=')[1].split('.')
+  assert.ok(Number(deadline) >= now+60 && Number(deadline) <= Math.floor(Date.now()/1000)+60)
+  assert.equal(tag,crypto.createHmac('sha256',config.verifier).update(
+    ['upgrade-v1',id,[until,deadline,nonce].join('.')].join(':')).digest('hex'))
+  assert.ok(cookies[1].startsWith(legacy.name+'=; Max-Age=0'))
 })
