@@ -1,11 +1,12 @@
 """Unit tests use a temporary data store. STUDIO_LIVE=1 also tests the installed service."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import review
 import browser
@@ -163,6 +164,36 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'bad'):
                 review.publish([self.entry])
             self.assertEqual(list((self.root / 'browser').iterdir()), [])
+
+    @unittest.skipUnless(os.getenv('STUDIO_LIVE') == '1', 'installed Studio check')
+    def test_app_sign_in(self):
+        registry = review.ROOT / '.apps.json'
+        if not registry.exists():
+            self.skipTest('No registered apps')
+        client = review.browser_route()
+        signin = client.prefix + 'session/'
+        self.assertEqual(client.request(signin + '0' * 64)[0], 404)
+        for path in json.loads(registry.read_text()):
+            endpoint = signin + hashlib.sha256(path.encode()).hexdigest()
+            self.assertEqual(client.request(endpoint)[0], 401)
+            self.assertEqual(client.request(endpoint + '?next=/')[0], 404)
+            self.assertEqual(client.request(endpoint, headers={'Cookie': browser.COOKIE + '=invalid'})[0], 401)
+            self.assertEqual(client.request(endpoint, 'POST', 'code=invalid', {
+                'Content-Type': 'application/x-www-form-urlencoded', 'Origin': 'https://bad.invalid'})[0], 403)
+            status, headers, _ = client.request(endpoint, 'POST', urlencode({'code': client.settings['code']}), {
+                'Content-Type': 'application/x-www-form-urlencoded', 'Origin': 'https://' + client.host})
+            self.assertEqual(status, 303)
+            self.assertTrue(headers.get('Location') == path + '?studio=1')
+            cookies = headers.get_all('Set-Cookie', [])
+            master = next(c for c in cookies if c.startswith(browser.COOKIE + '='))
+            self.assertTrue('Path=' + client.prefix + ';' in master)
+            status, reply, _ = client.request(endpoint, headers={'Cookie': master.split(';')[0]})
+            self.assertEqual(status, 303)
+            for response in (headers, reply):
+                ticket = next(c for c in response.get_all('Set-Cookie', []) if c.startswith('__Secure-studioApp='))
+                self.assertTrue(all(flag in ticket for flag in ('Path=' + path + ';', 'HttpOnly', 'Secure', 'SameSite=Lax')))
+                self.assertTrue(ticket.split('=')[1][:10] == master.split('=')[1][:10])
+                self.assertEqual(client.request(endpoint, headers={'Cookie': ticket.split(';')[0]})[0], 401)
 
     @unittest.skipUnless(os.getenv('STUDIO_LIVE') == '1', 'installed Studio check')
     def test_https_and_denials(self):
