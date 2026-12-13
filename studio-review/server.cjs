@@ -48,12 +48,14 @@ function remembered(h, verifier) {
   const pair = (h.cookie || '').split(/;\s*/).find(c => c.startsWith(cookieName + '='))
   const value = pair?.slice(cookieName.length + 1)
   const match = /^(\d{10}\.[a-f0-9]{32})\.([a-f0-9]{64})$/.exec(value || '')
-  return match && Number(match[1].slice(0, 10)) > now() && equal(match[2], mac(verifier, match[1]))
+  if (!match || !equal(match[2], mac(verifier, match[1]))) return 0
+  const expires = Number(match[1].slice(0, 10))
+  return expires > now() ? expires : 0
 }
 
 function promptCode(res, failed = false) {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Unlock your Studio review</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Unlock Studio</title>
 <link rel="icon" href="data:,"><style>
 :root{color-scheme:light dark;--bg:#f5f7f4;--ink:#173832;--sub:#516861;--line:#9aacaa;--btn:#12654f;--btntext:#fff;--field:white;--alert:#ab3427}
 @media(prefers-color-scheme:dark){:root{--bg:#101e1c;--ink:#ecf6ef;--sub:#b5cbc4;--line:#526e67;--btn:#86dfbb;--btntext:#122b25;--field:#192e28;--alert:#ffb2a8}}
@@ -66,11 +68,11 @@ input,button{display:block;width:100%;border-radius:12px;padding:14px 16px;font:
 input{background:var(--field);border:1px solid var(--line);margin:6px 0 14px;letter-spacing:.06em}
 button{font-weight:600;color:var(--btntext);background:var(--btn);border:0;cursor:pointer}small{display:block;color:var(--sub);margin:16px 0;font-size:14px}
 [role=alert]{color:var(--alert);margin:0 0 14px;font-size:15px}
-</style></head><body><main><header><svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="9" width="16" height="12" rx="3"/><path d="M5 9V6a5 5 0 0 1 10 0V9M10 14v2"/></svg>Studio reviews</header>
-<h1>Unlock your review</h1><p>Enter the private code from your chat. This browser will remember it for 90 days.</p>
+</style></head><body><main><header><svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="9" width="16" height="12" rx="3"/><path d="M5 9V6a5 5 0 0 1 10 0V9M10 14v2"/></svg>Studio</header>
+<h1>Unlock Studio</h1><p>Enter the private code from your chat. This browser will remember you across Studio apps and reviews for up to 90 days.</p>
 <form method="post"><label for="code">Private code</label><input type="password" name="code" id="code" autocomplete="current-password" autocapitalize="off" spellcheck="false" required maxlength="64">
 ${failed ? '<p role="alert">That code didn’t match. Check it and try again.</p>' : ''}
-<button>Open review</button></form><small>Use a browser you trust. No app or VPN required.</small></main></body></html>`
+<button>Continue</button></form><small>Use a browser you trust. No app or VPN required.</small></main></body></html>`
   const csp = lock.replace("form-action 'none'", "form-action 'self'") + "; style-src 'unsafe-inline'; img-src data:"
   res.writeHead(401, { ...base, 'Content-Security-Policy': csp, 'Content-Type': 'text/html; charset=utf-8' })
   res.end(html)
@@ -81,7 +83,7 @@ let remaining = 600
 setInterval(() => { remaining = 600 }, 10000).unref()
 setInterval(() => failures.clear(), 60000).unref()
 
-async function login(req, res, config, location) {
+async function login(req, res, config, location, app) {
   const h = req.headers
   // no-referrer causes browser form POSTs to carry Origin: null. Only
   // accept that case with the browser's same-origin Fetch Metadata signal.
@@ -105,8 +107,30 @@ async function login(req, res, config, location) {
   const value = (now() + lifetime) + '.' + crypto.randomBytes(16).toString('hex')
   const cookie = cookieName + '=' + value + '.' + mac(config.verifier, value) +
     '; Path=' + config.prefix + '; Max-Age=' + lifetime + '; Secure; HttpOnly; SameSite=None'
+  if (app) return openApp(res, config, app, Number(value.slice(0, 10)), cookie)
   res.writeHead(303, { ...base, 'Set-Cookie': cookie, 'Location': location, 'Content-Length': '0' })
   res.end()
+}
+
+// The relay also hosts unrelated services. Never issue a host-wide cookie or
+// accept a caller-supplied redirect. Keep the original signed expiration.
+function openApp(res, config, app, expires, loginCookie) {
+  const seconds = expires - now()
+  if (seconds <= 0) return promptCode(res)
+  const value = expires + '.' + crypto.randomBytes(16).toString('hex')
+  const tag = crypto.createHmac('sha256', config.verifier).update('app-v1:' + app.id + ':' + value).digest('hex')
+  const ticket = '__Secure-studioApp=' + value + '.' + tag + '; Path=' + app.path +
+    '; Max-Age=' + seconds + '; Secure; HttpOnly; SameSite=Lax'
+  res.writeHead(303, { ...base, 'Set-Cookie': loginCookie ? [loginCookie, ticket] : ticket,
+    'Location': app.path + '?studio=1', 'Content-Length': '0' })
+  res.end()
+}
+
+async function settings() {
+  const config = JSON.parse(await readFile(data + '/.browser.json', 'utf8'))
+  if (!/^\/reviews-[a-f0-9]{48}\/$/.test(config.prefix) || !/^[a-f0-9]{64}$/.test(config.verifier))
+    throw Error('Invalid Studio configuration')
+  return config
 }
 
 async function serve(req, res) {
@@ -118,6 +142,18 @@ async function serve(req, res) {
   const submit = web && req.method === 'POST'
   if (!submit && (!['GET', 'HEAD'].includes(req.method) || h['transfer-encoding'] ||
       (h['content-length'] && h['content-length'] !== '0'))) return reject(res, 405)
+  const target = web && /^\/session\/([a-f0-9]{64})$/.exec(req.url)
+  if (target) {
+    const paths = JSON.parse(await readFile(data + '/.apps.json', 'utf8'))
+    const path = paths.find(p => typeof p === 'string' && /^\/[a-z][a-z0-9-]{0,31}-[a-f0-9]{48}\/$/.test(p)
+      && !p.startsWith('/reviews-') && digest(p) === target[1])
+    if (!path) return reject(res)
+    const config = await settings()
+    const app = { path, id: target[1] }
+    if (submit) return login(req, res, config, null, app)
+    const expires = remembered(h, config.verifier)
+    return expires ? openApp(res, config, app, expires) : promptCode(res)
+  }
   const match = /^\/([a-f0-9]{48})\/([^?#]+)(?:\?[^#]*)?$/.exec(req.url)
   if (!match || req.url.length > 4096) return reject(res)
   const [, id, path] = match
@@ -129,9 +165,7 @@ async function serve(req, res) {
   if (!Object.hasOwn(manifest, name)) return reject(res)
   let origin = 'https://' + host + '/'
   if (web) {
-    const config = JSON.parse(await readFile(data + '/.browser.json', 'utf8'))
-    if (!/^\/reviews-[a-f0-9]{48}\/$/.test(config.prefix) || !/^[a-f0-9]{64}$/.test(config.verifier))
-      return reject(res)
+    const config = await settings()
     if (submit) return login(req, res, config, config.prefix + id + '/' + path)
     if (!remembered(h, config.verifier)) return promptCode(res)
     origin = 'https://' + webHost + config.prefix

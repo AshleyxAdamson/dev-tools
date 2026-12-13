@@ -29,6 +29,15 @@ A new browser needs the code and a valid review link. A successful form submissi
 - Rotation removes the previous verifier before writing the new code. If a write fails after that point, browser access stays offline. Fix the write failure and retry the authorized rotation. The installer and `--code` refuse mismatched records so they cannot silently restore a retired code or report an unusable one.
 - The server reads a verifier, serves only manifest entries by digest and has no uploads, general proxy or data writes. The private data directory is mode 700. Seatbelt limits reads, prevents writes to the store, and blocks outbound networking, process creation and other listeners. The code binds only to 127.0.0.1 on port 17847. Do not add a LAN listener or another relay.
 
+### Shared browser sign-in
+
+Use the same Studio login for every trusted owner app on the browser relay. A browser that has already opened a review can enter an app without typing the code again. Signing in from an app also unlocks reviews. Each app gets a separate signed cookie scoped to its own path and limited to the remaining Studio session. The relay hosts unrelated services. Never use a root cookie, pass a credential in a URL or add a caller-controlled return destination.
+
+- Register only verified owner apps. Keep a mode-600 JSON array of their exact private relay paths in `~/factory/data/studio-review/.apps.json`. Each path has a lowercase name, a dash, 48 random hex characters and a trailing slash. Verify its backend and the absence of nested routes before adding it. Remove it before retiring or reassigning a path. Removing an entry stops new sign-ins. Take the route offline to end access immediately.
+- Bundle `app-session.cjs` with the trusted server. Pin its app ID to the SHA-256 hex digest of the exact path. Check Host and allowlisted routes first. Read the current Studio verifier on every request and call `studioSession(req, res, baseHeaders, config, id)` before any protected output or write. Return immediately on false. Only the app root and its fixed return query initiate navigation. APIs fail with 401. Limit verifier access to trusted, sandboxed owner services because it can sign sessions.
+- The Yours to Say listening test uses the adapter in `~/factory/data/yts-course`. Rebuild there with `python3 -B prepare.py` and restart its LaunchAgent after updating the helper. Its old path-specific cookie remains valid for open forms and upgrades on the next visit. Sign-in does not touch saved responses.
+- Check both entry orders in fresh browser profiles and confirm that code rotation invalidates both session types. Run `node --test studio-review/test_session.cjs` alongside the checks below.
+
 The installed LaunchAgent reads the versioned server and Seatbelt profile at startup, using the pinned Node executable, a clean environment and a private error log at `~/factory/logs/studio-review.log`. It restarts after a crash or login. There is no dependency on a chat, terminal session or project checkout under Documents. Test from the Studio after changing the service or runtime.
 
 ```sh
