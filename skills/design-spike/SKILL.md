@@ -19,7 +19,7 @@ artifacts the user can actually open and click.
 
 Use it when the experience is roughly known but the design isn't, or when the user
 wants real options to compare before committing to a build. It is the phase BEFORE
-`frontend-design` (build) and `design-review` (audit).
+`frontend-design` (build) and an audit of the chosen interface.
 
 ## 1. Gather inputs first (ask only for what's missing)
 
@@ -40,6 +40,11 @@ wants real options to compare before committing to a build. It is the phase BEFO
 Author and run a `Workflow`. Give each designer a DISTINCT angle so they don't
 converge — diversity is the entire point of the fan-out.
 
+Read the [UI smell review](../ui-smell-review/SKILL.md) before writing the
+prompts. Give the checklist to each designer and the judge. Ask the judge to
+cite concrete examples from the rendered mockups and explain their effect on
+the main task.
+
 ```js
 // DESIGN — N designers (usually 3), distinct angles, each writes an OPENABLE mockup.
 const designs = (await parallel(DIRECTIONS.map(d => () =>
@@ -58,8 +63,8 @@ return { mockups: designs.map(d => d.file), recommendation: critique.recommendat
 
 **Each designer must:** read the real data; write a SELF-CONTAINED openable HTML
 mockup (inline `<style>`/`<script>`, no network, no CDNs) with real content and the
-key interaction actually WORKING; match the design system; apply the `design-craft`
-skill (type hierarchy, spacing, anti-AI-slop); and resolve every named tension.
+key interaction actually WORKING; match the design system; apply `design-craft`
+if available; and resolve every named tension.
 Return `{ file, concept, tensionA, tensionB, interaction, tradeoffs }`.
 
 **The critique is the load-bearing step.** A single judge told to be adversarial —
@@ -84,4 +89,4 @@ prose/brief) vs structure-first (mirror the document outline) vs concern-first
 
 - `design-craft` — the principles each designer applies inside the mockup.
 - `frontend-design` — building the chosen direction for real.
-- `design-review` — auditing it once it's shipped.
+- [`ui-smell-review`](../ui-smell-review/SKILL.md) — reviewing the mockups and built UI.

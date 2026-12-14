@@ -193,6 +193,7 @@ All in 33 lumr, run from its folder (commands in the catalog). The YouTube login
 | Draw or change a screen | Paper MCP |
 | The owner names Figma or gives a figma.com link | Figma MCP |
 | Several directions compared before a design is settled | `design-spike` skill |
+| Review mockups or a built interface for UI smells in copy, status, hierarchy, or motion | `ui-smell-review` skill |
 
 ## Data that several projects fetch
 

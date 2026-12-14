@@ -10,7 +10,7 @@ there is never a live copy quietly drifting from a repo copy.
 |---|---|
 | `TOOLS.md` | Which tool for which job, across every repo. `~/.claude/CLAUDE.md` imports it, so every agent session reads it. |
 | `TOOLS-CATALOG.md` | Every tool on this Mac by where it lives, with how to run it. Agents read it on demand. |
-| `skills/` | The eight Claude Code skills I authored. |
+| `skills/` | Shared skills maintained in this repo. |
 | `statusline/` | The Claude Code status line I use, with its full history. |
 | `bin/` | Health checks for this repo's symlinks, the Johnny Decimal name checker, the Obsidian tag checker, and `cutout.swift`, which removes the background from any image. |
 
@@ -19,7 +19,8 @@ there is never a live copy quietly drifting from a repo copy.
 Nothing here is copied into place. These paths point at this repo:
 
 ```
-~/.claude/skills/<name>   ->  dev-tools/skills/<name>      (8 skills)
+~/.claude/skills/<name>   ->  dev-tools/skills/<name>
+~/.agents/skills/<name>   ->  dev-tools/skills/<name>     (skills also used in Codex)
 ~/.claude/statusline.sh   ->  dev-tools/statusline/statusline.sh
 ```
 
@@ -108,6 +109,7 @@ harness, and its own liveness heartbeat — `cd ~/pebbl && bash ops/check-memory
 | `flare-strategy` | Consultant on FLARE forward-looking active-retrieval strategy for an agent, and generates the prompt scaffold |
 | `research-planner` | Six-phase research protocol — find the hinge, red-team the plan, tier the subagents, grade the evidence |
 | `skill-builder` | Builds a new skill, or audits and shrinks an existing one |
+| `ui-smell-review` | A checklist for reviewing the rendered mockups from `design-spike` or a built interface |
 | `video-grab` | Pulls timed screens, the transcript and the video file from YouTube videos into a folder an agent can read, for studying a product from its demo videos |
 
 Deliberately **not** here: the open-design pack (`design-craft`,
