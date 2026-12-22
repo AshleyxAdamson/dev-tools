@@ -1,0 +1,97 @@
+#!/opt/homebrew/bin/python3 -I
+"""Transmission's download-complete hook. Add local hard links for Jellyfin."""
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import sys
+import unicodedata
+
+VIDEO = {".mkv", ".mp4", ".m4v", ".avi", ".mov", ".webm", ".m2ts", ".mpg", ".mpeg"}
+EXCLUDE = re.compile(r"(?i)(?:^|[ ._\-\[])(?:samples?|trailers?|extras?|featurettes?|behind.the.scenes|s\d{1,2}e\d+|season[ ._]?\d+|\d{1,2}x\d{2})(?:\b|_)")
+YEAR = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
+QUALITY = re.compile(r"(?i)\b(?:\d{3,4}[pi]|bluray|web-?dl|webrip|x26[45]|remux)\b")
+
+
+def display_name(stem):
+    text = unicodedata.normalize("NFC", stem).replace(".", " ").replace("_", " ")
+    text = re.sub(r"^\[[^\]]+\]\s*", "", text)
+    text = QUALITY.split(text, maxsplit=1)[0]
+    years = list(YEAR.finditer(text))
+    year = years[-1] if years and years[-1].start() else None
+    title = text[:year.start()] if year else text
+    title = re.split(r"(?i)\s+aka\s+", title)[0].strip(" -()[]")
+    title = " ".join(title.split())
+    if not title:
+        return None
+    return f"{title} ({year.group()})" if year else title
+
+
+def videos(item):
+    if item.is_symlink() or EXCLUDE.search(item.name):
+        return
+    if item.is_dir():
+        # Only descend into this completed transfer, never the whole Downloads folder.
+        for folder, dirs, files in os.walk(item, followlinks=False):
+            dirs[:] = [d for d in dirs if not d.startswith(".") and not EXCLUDE.search(d)]
+            for name in files:
+                if not name.startswith(".") and not EXCLUDE.search(name):
+                    yield Path(folder) / name
+    else:
+        yield item
+
+
+def identity(path):
+    info = path.lstat()
+    return info.st_dev, info.st_ino
+
+
+def import_movie(home, directory, name):
+    downloads = home / "Downloads"
+    library = home / "Movies" / "Studio Cinema"
+    if (not name or name.startswith(".") or Path(name).name != name
+            or Path(directory) != downloads or downloads.is_symlink()):
+        return 0
+    if library.is_symlink() or not library.is_dir() or library.parent.is_symlink():
+        raise ValueError("Expected a local Studio Cinema directory")
+    linked = {identity(Path(root) / f) for root, _, files in os.walk(library) for f in files}
+    added = 0
+    for source in videos(downloads / name):
+        if source.suffix.lower() not in VIDEO:
+            continue
+        info = source.lstat()
+        key = (info.st_dev, info.st_ino)
+        if not stat.S_ISREG(info.st_mode) or key in linked or info.st_size < 100 * 1024**2:
+            continue
+        if info.st_dev != library.stat().st_dev:
+            raise ValueError("Movie and library must be on the same volume")
+        title = display_name(source.stem)
+        if not title:
+            continue
+        folder = library / title
+        folder.mkdir(mode=0o700, exist_ok=True)
+        if folder.is_symlink():
+            raise ValueError("Refusing a linked destination folder")
+        dest = folder / (title + source.suffix.lower())
+        # link(2) fails atomically on collisions and never falls back to copying.
+        try:
+            os.link(source, dest, follow_symlinks=False)
+        except FileExistsError:
+            if identity(dest) != key:
+                raise
+        else:
+            linked.add(key)
+            added += 1
+    return added
+
+
+if __name__ == "__main__":
+    try:
+        count = import_movie(Path.home(), os.environ["TR_TORRENT_DIR"], os.environ["TR_TORRENT_NAME"])
+        if count:
+            subprocess.run(["/usr/bin/logger", "-t", "studio-cinema", f"Linked {count} movie(s)"])
+    except (KeyError, OSError, ValueError) as error:
+        subprocess.run(["/usr/bin/logger", "-t", "studio-cinema",
+                        f"Import failed: {type(error).__name__}; source retained"])
+        sys.exit(1)

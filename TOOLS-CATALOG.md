@@ -127,6 +127,7 @@ All 44, version 0.23.0. Output is `image.png` in the current folder unless `--ou
 | | `bin/agent-deck-fix-session-paths.sh` | — | One-off repoint of agent-deck sessions from `/Users/ashley`; agent-deck is not installed here |
 | | `statusline/statusline.sh` | — | The Claude Code status line; not linked into `~/.claude` or set in its settings on this Mac |
 | | `bin/cutout.swift` | `swift ~/dev-tools/bin/cutout.swift <image> <out.png> [--mask \| --crop]` | Remove the background from any image with macOS Vision; local, about a second |
+| | `bin/studio-cinema` | Transmission → Settings → Transfers → Management → Call script when download completes | Hard-link finished movies from Downloads into Movies/Studio Cinema for Jellyfin. Skips samples, TV episodes, videos under 100 MiB and existing links. Both names must be removed to reclaim space. |
 | `~/factory/agentbox` | `claude/hooks/guard.sh` | runs on every Bash, Write and Edit | The guard: blocks unasked PRs, `git add -A` and the like |
 | | `ops/health.sh`, `lobby-up.sh`, `maintenance.sh`, `notify.sh`, `lock-screen.sh` | run by launchd | Host health, Remote Control lobby, weekly updates, Telegram notice, screen lock |
 | `~/factory/model-check` | `run.sh` | run by launchd | Scheduled check of the image and embedding model picks |
