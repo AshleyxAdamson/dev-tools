@@ -9,14 +9,27 @@ import sys
 import unicodedata
 
 VIDEO = {".mkv", ".mp4", ".m4v", ".avi", ".mov", ".webm", ".m2ts", ".mpg", ".mpeg"}
-EXCLUDE = re.compile(r"(?i)(?:^|[ ._\-\[])(?:samples?|trailers?|extras?|featurettes?|behind.the.scenes|s\d{1,2}e\d+|season[ ._]?\d+|\d{1,2}x\d{2})(?:\b|_)")
+EXCLUDE = re.compile(
+    r"(?i)(?:^|[ ._\-\[(])(?:samples?|trailers?|extras?|featurettes?|"
+    r"behind.the.scenes|s\d{1,2}(?:e\d+)*|season[ ._\-]?\d+|"
+    r"\d{1,2}(?:x\d{2})+)(?:\b|_)"
+)
 YEAR = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
 QUALITY = re.compile(r"(?i)\b(?:\d{3,4}[pi]|bluray|web-?dl|webrip|x26[45]|remux)\b")
 
 
 def display_name(stem):
     text = unicodedata.normalize("NFC", stem).replace(".", " ").replace("_", " ")
-    text = re.sub(r"^\[[^\]]+\]\s*", "", text)
+    # Strip release-group prefixes only when a separate title follows.
+    prefix = re.match(r"^\[[^\]]+\]\s*", text)
+    if prefix:
+        remainder = text[prefix.end():]
+        candidate = QUALITY.split(remainder, maxsplit=1)[0]
+        years = list(YEAR.finditer(candidate))
+        if years:
+            candidate = candidate[:years[-1].start()]
+        if re.search(r"\w", candidate):
+            text = remainder
     text = QUALITY.split(text, maxsplit=1)[0]
     years = list(YEAR.finditer(text))
     year = years[-1] if years and years[-1].start() else None

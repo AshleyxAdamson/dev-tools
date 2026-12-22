@@ -40,11 +40,24 @@ class Completion(unittest.TestCase):
 
     def test_folder(self):
         main = self.movie("Film/Disc/Film (2021) 1080p.mp4")
-        for extra in ("Samples/Short.mkv", "Movie.sample.mkv", "a.mkv.part", "Series.S02E01.mp4", "index.txt"):
+        for extra in ("Samples/Short.mkv", "Movie.sample.mkv", "a.mkv.part", "Series.S02E01.mp4",
+                      "Series.S02E01E02.mp4", "Series (S02E01).mp4", "Series.S02/First.mkv",
+                      "Series.Season-3/First.mkv", "Series.1x01x02.mp4", "index.txt"):
             self.movie("Film/" + extra)
         (self.src / "Film/tiny.mkv").touch()
         self.assertEqual(self.run_hook("Film"), 1)
         self.assertTrue(next(self.lib.rglob("*.mp4")).samefile(main))
+
+    def test_release_group_and_bracket_title(self):
+        group = self.movie("[Group] Movie.2000.1080p.mkv")
+        numeric = self.movie("[x265] 1917.2019.1080p.mkv")
+        bracket = self.movie("[REC] (2007) 1080p.mkv")
+        self.assertEqual(self.run_hook(group.name), 1)
+        self.assertEqual(self.run_hook(numeric.name), 1)
+        self.assertEqual(self.run_hook(bracket.name), 1)
+        self.assertTrue((self.lib / "Movie (2000)/Movie (2000).mkv").samefile(group))
+        self.assertTrue((self.lib / "1917 (2019)/1917 (2019).mkv").samefile(numeric))
+        self.assertTrue((self.lib / "REC (2007)/REC (2007).mkv").samefile(bracket))
 
     def test_boundaries(self):
         other = self.movie("Secret.mkv")
