@@ -52,7 +52,7 @@ For agents. Every tool found on this Mac, by where it lives. `~/dev-tools/TOOLS.
 | `claude-local`, `claude-glm`, `claude-kimi` | Claude Code on Ollama, GLM, Kimi | From `~/factory/agentbox/bin`; on request only |
 | `codex`, `opencode` | Other agent runners | On request only |
 | `rclone` | Cloud files | Remotes `gdrive`, `park-drive` (Google Drive) |
-| `himalaya` | Email and the sole sending route | On the Studio, `P/36 Mobile-Home-Parks/bin/mail` loads the `park` account for Ashley Gmail, including for non-park mail. Bare `himalaya` has no default config. Follow “Mail and files” in `TOOLS.md` to verify the address. |
+| `himalaya` | Email and the sole sending route | On the Studio, outbound email defaults to `nimbus` (send-only). For explicitly requested Ashley Gmail use `P/36 Mobile-Home-Parks/bin/mail` with `park`. Follow “Mail and files” in `TOOLS.md` to verify the sender before composing. |
 | `ffmpeg`, `pdftotext` and `pdftoppm` (poppler), `jq`, `rg`, `fd`, `bat`, `tree`, `wget`, `shellcheck` | Media, PDF, search and shell helpers | Ready |
 | `gh` | GitHub | Signed in |
 | `~/dev-tools/bin/studio-review` | Host a private Studio review with a remembered browser code, verified through the external HTTPS relay | `~/dev-tools/bin/studio-review FILE [ASSET ...]` or `--revoke URL`. See `~/dev-tools/studio-review/README.md`. |

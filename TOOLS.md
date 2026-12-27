@@ -105,22 +105,12 @@ The catalog lists all 44 `mflux` commands by job. The weights already downloaded
 
 Before an email send, check this section first. Himalaya is the only sending route. A signed-in browser, mail app, or connector never selects the sender or substitutes for Himalaya.
 
-**Ashley Gmail on the Studio** — When Ashley says “my Ashley email” or “my Ashley Gmail,” use the Gmail address configured in Himalaya's `park` account. Use the wrapper below, including for mail outside the park project.
+**Default sender for all agents on the Studio** — Ashley chose Nimbus for outbound email, including an unqualified “email” or “send this.” Use the default Himalaya configuration and account `nimbus` unless Ashley explicitly requests a different sender. This preference selects the sender only. It grants no permission to send and does not change inbox selection or existing automations.
 
-```bash
-cd "/Users/gxa/Documents/Code/10-19 Projects/36 Mobile-Home-Parks"
-./bin/mail account list
-```
-
-The wrapper loads `mail/himalaya.toml` from the private Mobile-Home-Parks project. In `[accounts.park]`, read `smtp.sasl.plain.username` and pass that address explicitly as `--from` with `./bin/mail --account park message compose`.
-
-A bare `himalaya account list` can say “No configuration found” because the Studio has no default config. Check the wrapper before reporting that Ashley Gmail is unavailable. If you need to check the IMAP connection, run `./bin/mail --account park mailbox list`.
-
-1. Resolve the sender from the owner's request or an explicit project convention. If neither establishes the address, ask which address to use. A recipient's address, the browser login, and the only configured account are each insufficient to choose the sender.
-2. Run `account list` for the relevant Himalaya configuration and verify which address belongs to the account using its configuration or project instructions. In Himalaya 2, pass `--account` and `--from` explicitly to `message compose`. Without `--send` or `--save`, it prints a local draft. Before sending, check the draft's `From` and recipients against the request, then use the same `--account` to send.
-3. Send only when the owner has authorized the message. If the intended sender cannot be verified or its account cannot send, stop and report the missing account or connection. Keep the draft for the intended sender.
-
-Verify a separate Himalaya route before sending from any other requested address, including Nimbus.
+1. For Nimbus, run `himalaya account list` and verify that `nimbus` is the default. In `~/Library/Application Support/himalaya/config.toml`, verify that the `email` and `smtp.sasl.plain.username` fields under `[accounts.nimbus]` match. Use that address as `--from`. Keep credentials in Keychain. The Nimbus profile is send-only.
+2. For an explicit request to use “my Ashley email” or “my Ashley Gmail,” run `"/Users/gxa/Documents/Code/10-19 Projects/36 Mobile-Home-Parks/bin/mail" account list`. Use that wrapper instead of bare `himalaya` with `--account park`, including outside the park project. Get the From address from `smtp.sasl.plain.username` under `[accounts.park]` in the project's private `mail/himalaya.toml`. For any other explicitly requested identity, verify its own Himalaya account and address first.
+3. Preview with `himalaya --account nimbus message compose --from <verified-address>` and the intended recipients, subject and body. For a different requested sender, substitute the verified command, account and address from step 2. Omit both `--send` and `--save` for the local preview. Check From and all recipients. When authorized, send the same message using the same command and account with `--send`.
+4. If the intended account is missing, mismatched or unable to send, keep the local draft and report the problem. Never substitute another sender.
 
 ## Language models and other agents
 
