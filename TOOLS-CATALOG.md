@@ -236,6 +236,8 @@ All 44, version 0.23.0. Output is `image.png` in the current folder unless `--ou
 | | `likeness/score.py`, `refine_voice.py` | `uv run python likeness/score.py` in `prototype/` | Score how closely a cloned voice matches and how clear its words are; find the best part of a long recording to clone from |
 | 43 color-builder | `scripts/build-paints.mjs` | `npm run paints` | Paint tables into the app's data file |
 
+| 57 studio-storage | `studio_storage` | `python3 -m studio_storage scan --open` | Read-only disk inventory and offline review dashboard. Scan a directory with `scan PATH`; reports stay local. |
+
 No tools: 50/Astrology-Stock-Bot and 50/Copying-DJT-Trades (empty, gone from GitHub), 30 (reports only). Not yet swept: 50/Student-Loan-vs-Investing, 50/Recession-Investing-Experiment, 50/Best-MACD-Trading-Validation, 50/Truth-Social-Trading. Dead scripts, written for another machine: `P/50 losing-loonies/LSTM_AI_Stock_Predictor/run_sp500_sweep.sh`, `P/33 lumr/clipforge/render_shorts.py`, and the launchd file in `P/33 lumr/clipforge/launchd/`.
 
 ## Scheduled jobs (launchd)

@@ -130,6 +130,10 @@ Loom 3 is the owner's pipeline; its source is `~/factory/agentbox` (`LOOM3.md`).
 | Explicitly requested public access to a local service | Read `~/.claude/skills/secure-public-url/SKILL.md`. Keep unrelated services intact. The script in 41 is for DropList only. For private reviews use `studio-review` above. |
 | A fal, Gemini or OpenAI key for a command | `products/tools/with-keys <command>` in 29 proxy-pipeline reads it from the Keychain. Store one with `products/tools/set-key <NAME>`. Never paste a key into a file |
 
+## Disk space review
+
+Use `python3 -m studio_storage scan --open` in 57 studio-storage for a fresh local disk map. Add a directory after `scan` to inspect a particular drive. Flags and questions are for review; the app never deletes files.
+
 ## Notes, links and documents in
 
 There is no general store where a note or a document goes in and is found later. Pick by what it is, and say so if none fits:
