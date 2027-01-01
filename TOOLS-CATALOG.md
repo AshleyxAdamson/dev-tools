@@ -97,6 +97,7 @@ All 44, version 0.23.0. Output is `image.png` in the current folder unless `--ou
 | friction log | `~/factory/logs/friction.log` | One line per time the pipeline got in the way |
 | installers | `claude/install.sh`, `codex/install.sh` | Dry run by default; `--apply` wires the guard, skills and instructions |
 | tests | `make test` in `~/factory/agentbox` | Guard, ship, install and longrun tests; `tests/codex_live_test.sh` is separate and costs money |
+| Unfamiliar scripts | `~/factory/agentbox/ops/studio-isolate bash "/absolute/path/to/script"` | Offline copy of one script, also sh, python3 and node. See ops/studio.md for limits |
 | Remote Control lobby | `ops/lobby-up.sh`, launchd `com.agentbox.lobby` | Keeps a tmux session ready so phone sessions start in the Projects folder |
 | health, notify | `ops/health.sh`, `ops/notify.sh` | Host checks every 5 minutes; Telegram notices, which are not configured, so messages pile up in `notify-undelivered.log` |
 | retired | `P/32 loom` | The old queue, stopped 2026-11-09; never run it. Its `loom-work` and `loom-refine` skills were deleted 2026-11-16 |
@@ -243,6 +244,8 @@ No tools: 50/Astrology-Stock-Bot and 50/Copying-DJT-Trades (empty, gone from Git
 
 | Label | Runs | When |
 |---|---|---|
+| `com.agentbox.studio-backup` | `ops/studio_backup.py` encrypted restic snapshots and sample restore | At login and every four hours, skips recent successes |
+| `com.agentbox.studio-watch` | `ops/studio_watch.py` checks host, routes and backup state | Every five minutes |
 | `com.agentbox.health` | `ops/health.sh` | Every 5 minutes |
 | `com.agentbox.lobby` | Remote Control lobby in tmux | Every 2 minutes |
 | `com.agentbox.lock` | `ops/lock-screen.sh` | At login |
